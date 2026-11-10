@@ -51,9 +51,12 @@ app.post('/api/stalker/test-connection', async (req: Request, res: Response) => 
     const diagnostic = await StalkerService.testConnection(portalUrl, macAddress);
     res.json(diagnostic);
   } catch (err: any) {
-    res.status(500).json({
+    res.json({
       success: false,
-      message: err.message || 'Error executing diagnostic'
+      pingMs: 0,
+      accountValid: false,
+      accountStatus: 'Unreachable',
+      message: err.message || 'Error executing diagnostic against portal'
     });
   }
 });

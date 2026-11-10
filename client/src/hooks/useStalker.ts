@@ -97,8 +97,8 @@ export function useStalker() {
       let resolved = channel.stream_url;
       if (!resolved && channel.cmd) {
         resolved = await StalkerApi.createStreamLink(prof, tok, channel.cmd);
-      } else if (resolved && !resolved.startsWith('http://localhost') && !resolved.startsWith('/api/stream-proxy')) {
-        // Wrap with stream proxy if needed for CORS
+      } else if (resolved && resolved.startsWith('http://') && !resolved.startsWith('http://localhost') && !resolved.startsWith('http://127.0.0.1')) {
+        // Wrap unencrypted http:// streams with stream proxy to bypass browser mixed-content restrictions
         resolved = `/api/stream-proxy?url=${encodeURIComponent(resolved)}&mac=${encodeURIComponent(prof.macAddress)}`;
       }
 
