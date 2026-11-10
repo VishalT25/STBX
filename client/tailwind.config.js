@@ -1,39 +1,66 @@
 /** @type {import('tailwindcss').Config} */
+import daisyui from 'daisyui';
+
 export default {
   content: [
     "./index.html",
     "./src/**/*.{js,ts,jsx,tsx}",
   ],
-  darkMode: 'class',
   theme: {
     extend: {
-      colors: {
-        aura: {
-          dark: '#080C14',
-          surface: '#0E1420',
-          card: 'rgba(18, 25, 38, 0.7)',
-          border: 'rgba(255, 255, 255, 0.08)',
-          hover: 'rgba(255, 255, 255, 0.04)',
-          accent: '#6366F1', // Electric Indigo/Violet
-          accentGlow: 'rgba(99, 102, 241, 0.35)',
-          cyan: '#06B6D4',
-          emerald: '#10B981',
-          rose: '#F43F5E',
-          textMuted: '#94A3B8'
-        }
-      },
       fontFamily: {
-        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+        sans: ['Instrument Sans', 'sans-serif'],
+        display: ['Space Grotesk', 'sans-serif'],
+        mono: ['IBM Plex Mono', 'monospace'],
       },
-      boxShadow: {
-        'glow': '0 0 25px -5px rgba(99, 102, 241, 0.4)',
-        'cyan-glow': '0 0 25px -5px rgba(6, 182, 212, 0.4)',
-        'glass': '0 8px 32px 0 rgba(0, 0, 0, 0.37)'
-      },
-      backdropBlur: {
-        xs: '2px',
+      colors: {
+        aquamarine: {
+          50: '#f0fdfa',
+          100: '#ccfbf1',
+          200: '#99f6e4',
+          300: '#5eead4',
+          400: '#2dd4bf',
+          500: '#14b8a6',
+          600: '#0d9488',
+          700: '#0f766e',
+        },
+        analog: {
+          canvas: '#121515',
+          panel: '#171b1a',
+          surface: '#1d2221',
+          hover: '#242a29',
+          border: '#2b3331',
+          subtle: '#3b4542',
+          muted: '#8e9995',
+          text: '#e3e7e5',
+        }
       }
     },
   },
-  plugins: [],
+  plugins: [
+    daisyui
+  ],
+  daisyui: {
+    themes: [
+      {
+        swissanalog: {
+          "primary": "#14b8a6",          // Aquamarine
+          "primary-content": "#042f2e",
+          "secondary": "#38bdf8",
+          "accent": "#f59e0b",
+          "neutral": "#242a29",
+          "base-100": "#121515",        // Warm analog canvas
+          "base-200": "#171b1a",        // Structured panels
+          "base-300": "#222827",        // Sub-elements / borders
+          "base-content": "#e3e7e5",    // Warm off-white
+          "info": "#38bdf8",
+          "success": "#10b981",
+          "warning": "#f59e0b",
+          "error": "#f43f5e",
+        },
+      }
+    ],
+    defaultTheme: "swissanalog",
+    logs: false,
+  }
 }

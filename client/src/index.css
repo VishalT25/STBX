@@ -8,69 +8,40 @@
   }
 
   body {
-    background-color: #080C14;
-    color: #F8FAFC;
-    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    background-color: #121515;
+    color: #e3e7e5;
+    font-family: 'Instrument Sans', sans-serif;
     user-select: none;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
-  /* Custom sleek scrollbar */
+  /* Crisp Swiss typography defaults */
+  h1, h2, h3, h4 {
+    font-family: 'Space Grotesk', sans-serif;
+    letter-spacing: -0.02em;
+  }
+
+  /* Clean subtle scrollbar */
   ::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
+    width: 4px;
+    height: 4px;
   }
 
   ::-webkit-scrollbar-track {
-    background: rgba(14, 20, 32, 0.5);
+    background: #171b1a;
   }
 
   ::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.15);
-    border-radius: 9999px;
+    background: #2b3331;
+    border-radius: 2px;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: rgba(99, 102, 241, 0.5);
+    background: #14b8a6;
   }
 }
 
-/* Glassmorphism helpers */
-.glass-panel {
-  background: rgba(14, 20, 32, 0.75);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.glass-card {
-  background: rgba(18, 25, 40, 0.6);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.glass-card:hover {
-  background: rgba(24, 33, 52, 0.8);
-  border-color: rgba(99, 102, 241, 0.4);
-  transform: translateY(-2px);
-  box-shadow: 0 12px 30px -8px rgba(0, 0, 0, 0.5), 0 0 20px -4px rgba(99, 102, 241, 0.2);
-}
-
-.glass-pill {
-  background: rgba(255, 255, 255, 0.05);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.glass-pill:hover {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 255, 255, 0.18);
-}
-
-/* Video aspect ratio modes */
 .video-fit-16-9 {
   aspect-ratio: 16 / 9;
   object-fit: contain;
@@ -91,13 +62,4 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-}
-
-/* Text glow */
-.text-glow-accent {
-  text-shadow: 0 0 15px rgba(99, 102, 241, 0.6);
-}
-
-.text-glow-cyan {
-  text-shadow: 0 0 15px rgba(6, 182, 212, 0.6);
 }

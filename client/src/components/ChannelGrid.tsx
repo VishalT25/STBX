@@ -1,7 +1,7 @@
 import React from 'react';
 import { StalkerChannel, ViewMode } from '../types';
 import { ChannelCard } from './ChannelCard';
-import { SearchX, Radio } from 'lucide-react';
+import { SearchX } from 'lucide-react';
 
 interface ChannelGridProps {
   channels: StalkerChannel[];
@@ -24,37 +24,31 @@ export const ChannelGrid: React.FC<ChannelGridProps> = ({
 }) => {
   if (isLoading) {
     return (
-      <div className="flex-1 flex flex-col items-center justify-center p-12 text-slate-400">
-        <div className="relative w-16 h-16 mb-4">
-          <div className="absolute inset-0 rounded-full border-2 border-indigo-500/20 animate-ping"></div>
-          <div className="w-16 h-16 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin flex items-center justify-center">
-            <Radio className="w-6 h-6 text-indigo-400 animate-pulse" />
-          </div>
-        </div>
-        <p className="text-sm font-medium text-slate-300">Synchronizing Stalker Channel Directory...</p>
-        <p className="text-xs text-slate-500 mt-1">Negotiating MAG headers and fetching categories</p>
+      <div className="flex-1 flex flex-col items-center justify-center p-12 font-mono text-xs text-[#8e9995]">
+        <div className="w-5 h-5 border-2 border-[#14b8a6] border-t-transparent animate-spin mb-3"></div>
+        <p className="tracking-wider uppercase text-[11px]">Syncing Stalker Directory</p>
       </div>
     );
   }
 
   if (channels.length === 0) {
     return (
-      <div className="flex-1 flex flex-col items-center justify-center p-12 text-slate-400">
-        <div className="w-16 h-16 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center mb-4 text-slate-500">
-          <SearchX className="w-8 h-8" />
+      <div className="flex-1 flex flex-col items-center justify-center p-12 font-mono text-xs text-[#8e9995]">
+        <div className="p-3 bg-[#171b1a] border border-[#2b3331] rounded-sm mb-2">
+          <SearchX className="w-5 h-5 text-[#5a6662]" />
         </div>
-        <h3 className="text-base font-semibold text-slate-200">No Channels Found</h3>
-        <p className="text-xs text-slate-400 mt-1 text-center max-w-sm">
-          No channels match your current search criteria or category filter. Try clearing your search or switching categories.
+        <span className="font-semibold text-[#c2cbc8]">No Matching Channels in Index</span>
+        <p className="text-[10px] text-[#5a6662] mt-1 text-center max-w-xs">
+          Query returned 0 entries. Modify search filter or category.
         </p>
       </div>
     );
   }
 
   return (
-    <div className="flex-1 overflow-y-auto px-6 pb-24 pt-2">
+    <div className="flex-1 overflow-y-auto px-6 pb-16 pt-2">
       {viewMode === 'grid' ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-2.5">
           {channels.map(channel => (
             <ChannelCard
               key={channel.id}
@@ -68,7 +62,7 @@ export const ChannelGrid: React.FC<ChannelGridProps> = ({
           ))}
         </div>
       ) : (
-        <div className="space-y-2 max-w-5xl mx-auto">
+        <div className="space-y-1 max-w-5xl">
           {channels.map(channel => (
             <ChannelCard
               key={channel.id}

@@ -10,7 +10,6 @@ import { SettingsModal } from './components/SettingsModal';
 import { QuickChannelDrawer } from './components/QuickChannelDrawer';
 import { EPGDrawer } from './components/EPGDrawer';
 import { ViewMode } from './types';
-import { Radio, Sparkles } from 'lucide-react';
 
 export function App() {
   const {
@@ -31,7 +30,6 @@ export function App() {
     recentChannels,
     isLoading,
     isResolvingStream,
-    error,
     selectChannel,
     nextChannel,
     prevChannel,
@@ -48,7 +46,6 @@ export function App() {
   const [isEPGOpen, setIsEPGOpen] = useState<boolean>(false);
   const [isMiniPlayer, setIsMiniPlayer] = useState<boolean>(false);
 
-  // Compute channels to display according to active filter
   const displayedChannels = useMemo(() => {
     if (viewFilter === 'favorites') {
       return channels.filter(c => favoriteIds.has(c.id));
@@ -59,7 +56,6 @@ export function App() {
     return filteredChannels;
   }, [viewFilter, channels, favoriteIds, recentChannels, filteredChannels]);
 
-  // Global keyboard shortcuts
   useKeyboardShortcuts({
     onNextChannel: nextChannel,
     onPrevChannel: prevChannel,
@@ -72,8 +68,8 @@ export function App() {
   });
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[#080C14] text-slate-100 font-sans selection:bg-indigo-500 selection:text-white">
-      {/* Sidebar Navigation */}
+    <div className="flex h-screen w-screen overflow-hidden bg-[#121515] text-[#e3e7e5] font-sans antialiased">
+      {/* Swiss Sidebar */}
       <Sidebar
         profiles={profiles}
         activeProfile={activeProfile}
@@ -88,9 +84,8 @@ export function App() {
         onOpenSettings={() => setIsSettingsOpen(true)}
       />
 
-      {/* Main Content Arena */}
+      {/* Main Grid Viewport */}
       <div className="flex-1 flex flex-col h-screen overflow-hidden relative">
-        {/* Top Header */}
         <Header
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
@@ -103,9 +98,8 @@ export function App() {
           activeChannelName={currentChannel?.name}
         />
 
-        {/* Scrollable Stage Area */}
         <div className="flex-1 overflow-y-auto flex flex-col">
-          {/* Main Video Canvas Showcase */}
+          {/* Main Video Monitor Stage */}
           <div className="p-6 pb-2">
             <VideoPlayer
               channel={currentChannel}
@@ -121,28 +115,29 @@ export function App() {
             />
           </div>
 
-          {/* Section Title */}
-          <div className="px-6 pt-4 pb-2 flex items-center justify-between">
+          {/* Section Sub-header */}
+          <div className="px-6 pt-3 pb-2 flex items-center justify-between border-b border-[#202624] mx-6 mb-2">
             <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-indigo-500 animate-pulse"></span>
-              <h2 className="text-base font-bold text-white tracking-wide">
+              <span className="font-mono text-xs uppercase font-bold text-[#e3e7e5] tracking-wider">
                 {viewFilter === 'favorites'
                   ? 'Bookmarked Channels'
                   : viewFilter === 'recent'
-                  ? 'Recently Watched'
-                  : genres.find(g => g.id === selectedGenreId)?.title || 'All Live Channels'}
-              </h2>
-              <span className="text-xs font-mono text-slate-500 px-2 py-0.5 rounded-full bg-white/5">
-                {displayedChannels.length} Streams
+                  ? 'Recent History'
+                  : genres.find(g => g.id === selectedGenreId)?.title || 'All Broadcast Channels'}
+              </span>
+              <span className="font-mono text-[10px] px-1.5 py-0.2 bg-[#1b201f] text-[#14b8a6] border border-[#2b3331] rounded-sm tabular-nums">
+                {displayedChannels.length} ENTRIES
               </span>
             </div>
 
-            <div className="text-xs text-slate-400 flex items-center gap-2">
-              <span className="hidden sm:inline">Use <kbd className="font-mono bg-white/10 px-1.5 py-0.5 rounded text-[10px]">↑</kbd> <kbd className="font-mono bg-white/10 px-1.5 py-0.5 rounded text-[10px]">↓</kbd> to surf channels</span>
+            <div className="font-mono text-[10px] text-[#8e9995] hidden sm:flex items-center gap-2">
+              <span>NAVIGATE: [↑] [↓]</span>
+              <span>SURF: [Q]</span>
+              <span>EPG: [E]</span>
             </div>
           </div>
 
-          {/* Channel Grid / List */}
+          {/* Channels Grid / List */}
           <ChannelGrid
             channels={displayedChannels}
             selectedChannel={currentChannel}
@@ -154,7 +149,7 @@ export function App() {
           />
         </div>
 
-        {/* Quick Channel Surf Drawer (overlay inside main view) */}
+        {/* Quick Channel Surf Drawer */}
         <QuickChannelDrawer
           isOpen={isQuickDrawerOpen}
           onClose={() => setIsQuickDrawerOpen(false)}
@@ -171,7 +166,7 @@ export function App() {
           epg={currentEPG}
         />
 
-        {/* Settings & Portal Configuration Modal */}
+        {/* Settings Modal */}
         <SettingsModal
           isOpen={isSettingsOpen}
           onClose={() => setIsSettingsOpen(false)}

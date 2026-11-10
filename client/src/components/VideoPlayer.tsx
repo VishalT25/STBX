@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Hls from 'hls.js';
 import {
   StalkerChannel,
@@ -17,15 +17,10 @@ import {
   SkipBack,
   SkipForward,
   Activity,
-  Layers,
   Calendar,
-  Settings,
-  Tv,
   Radio,
   PictureInPicture2,
   RotateCcw,
-  Sparkles,
-  Sliders,
   ChevronLeft
 } from 'lucide-react';
 
@@ -78,14 +73,12 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
   const controlsTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Initialize and attach Hls.js
   useEffect(() => {
     const video = videoRef.current;
     if (!video || !streamUrl) return;
 
     setPlayerError(null);
 
-    // Clean up previous Hls instance
     if (hlsRef.current) {
       hlsRef.current.destroy();
       hlsRef.current = null;
@@ -109,13 +102,11 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
       hls.on(Hls.Events.MANIFEST_PARSED, (_, data) => {
         video.play().catch(() => {
-          // Autoplay policy: start muted if blocked
           video.muted = true;
           setIsMuted(true);
           video.play().catch(e => console.warn('Autoplay restricted:', e));
         });
 
-        // Determine resolution
         if (data.levels && data.levels.length > 0) {
           const highest = data.levels[data.levels.length - 1];
           setStats(prev => ({
@@ -135,26 +126,22 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
       });
 
       hls.on(Hls.Events.ERROR, (_, data) => {
-        console.warn('HLS stream notice:', data.type, data.details);
         if (data.fatal) {
           switch (data.type) {
             case Hls.ErrorTypes.NETWORK_ERROR:
-              console.log('Network error, attempting recovery...');
               hls.startLoad();
               break;
             case Hls.ErrorTypes.MEDIA_ERROR:
-              console.log('Media error, recovering media...');
               hls.recoverMediaError();
               break;
             default:
-              setPlayerError('Stream interrupted. Retrying live buffer...');
+              setPlayerError('Stream carrier loss. Retrying sync...');
               hls.destroy();
               break;
           }
         }
       });
     } else if (video.canPlayType('application/vnd.apple.mpegurl') || streamUrl.endsWith('.mp4')) {
-      // Native Safari / HTML5 fallback
       video.src = streamUrl;
       video.play().catch(e => console.warn('Direct playback notice:', e));
     }
@@ -167,7 +154,6 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     };
   }, [streamUrl]);
 
-  // Monitor buffer & latency telemetry
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
@@ -183,8 +169,6 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           }
         }
         const bufferSec = Math.max(0, bufEnd - cur);
-
-        // Quality stats
         const videoQuality = (video as any).getVideoPlaybackQuality?.();
         const dropped = videoQuality?.droppedVideoFrames || 0;
 
@@ -200,7 +184,6 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     return () => clearInterval(interval);
   }, []);
 
-  // Auto-hide OSD controls after mouse inactivity
   const handleMouseMove = () => {
     setShowControls(true);
     if (controlsTimeoutRef.current) {
@@ -213,7 +196,6 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     }, 3500);
   };
 
-  // Toggle Play / Pause
   const togglePlay = () => {
     const video = videoRef.current;
     if (!video) return;
@@ -226,7 +208,6 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     }
   };
 
-  // Toggle Mute
   const toggleMute = () => {
     const video = videoRef.current;
     if (!video) return;
@@ -234,7 +215,6 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     setIsMuted(video.muted);
   };
 
-  // Volume Change
   const handleVolumeChange = (newVol: number) => {
     const video = videoRef.current;
     if (!video) return;
@@ -246,7 +226,6 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     }
   };
 
-  // Toggle Fullscreen
   const toggleFullscreen = () => {
     if (!containerRef.current) return;
     if (!document.fullscreenElement) {
@@ -256,7 +235,6 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     }
   };
 
-  // Cycle Aspect Ratio
   const cycleAspectRatio = () => {
     const ratios: AspectRatio[] = ['16:9', 'fill', 'cover', '4:3'];
     const nextIdx = (ratios.indexOf(aspectRatio) + 1) % ratios.length;
@@ -265,34 +243,20 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
   const getAspectClass = () => {
     switch (aspectRatio) {
-      case '16:9':
-        return 'video-fit-16-9';
-      case '4:3':
-        return 'video-fit-4-3';
-      case 'fill':
-        return 'video-fit-fill';
-      case 'cover':
-        return 'video-fit-cover';
-      default:
-        return 'video-fit-16-9';
-    }
-  };
-
-  // Retry / Reload Stream
-  const handleReload = () => {
-    if (hlsRef.current && streamUrl) {
-      hlsRef.current.loadSource(streamUrl);
-      hlsRef.current.startLoad();
-      setPlayerError(null);
+      case '16:9': return 'video-fit-16-9';
+      case '4:3': return 'video-fit-4-3';
+      case 'fill': return 'video-fit-fill';
+      case 'cover': return 'video-fit-cover';
+      default: return 'video-fit-16-9';
     }
   };
 
   if (!channel) {
     return (
-      <div className="w-full aspect-video rounded-3xl bg-[#090D17] border border-white/5 flex flex-col items-center justify-center text-slate-500 p-8">
-        <Tv className="w-16 h-16 text-indigo-400/40 mb-3" />
-        <h3 className="font-semibold text-slate-300 text-sm">No Channel Selected</h3>
-        <p className="text-xs text-slate-500 mt-1">Select any channel from the grid or sidebar to begin live playback.</p>
+      <div className="bg-[#171b1a] border border-[#2b3331] rounded-sm aspect-video flex flex-col items-center justify-center text-[#8e9995] p-8">
+        <Radio className="w-10 h-10 text-[#5a6662] mb-2" />
+        <h3 className="font-display font-medium text-xs text-[#c2cbc8] uppercase tracking-wider">No Feed Selected</h3>
+        <p className="font-mono text-[11px] text-[#5a6662] mt-1">Select a broadcast frequency from the index to start pipeline.</p>
       </div>
     );
   }
@@ -301,179 +265,162 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     <div
       ref={containerRef}
       onMouseMove={handleMouseMove}
-      className={`group relative rounded-3xl overflow-hidden bg-black flex items-center justify-center select-none transition-all duration-300 border border-white/10 shadow-2xl ${
+      className={`relative bg-[#0d0f0f] border border-[#2b3331] rounded-sm flex items-center justify-center select-none overflow-hidden transition-colors duration-150 ${
         isFullscreen
           ? 'fixed inset-0 z-50 rounded-none w-screen h-screen'
           : isMiniPlayer
-          ? 'fixed bottom-6 right-6 w-96 z-40 rounded-2xl shadow-cyan-glow border-indigo-500/50'
+          ? 'fixed bottom-6 right-6 w-96 z-40 border-[#14b8a6]'
           : 'w-full aspect-video'
       }`}
     >
-      {/* Video Element */}
       <video
         ref={videoRef}
         playsInline
         autoPlay
         muted={isMuted}
-        className={`w-full h-full max-h-screen bg-black ${getAspectClass()}`}
+        className={`w-full h-full max-h-screen bg-[#0d0f0f] ${getAspectClass()}`}
         onPlay={() => setIsPlaying(true)}
         onPause={() => setIsPlaying(false)}
         onClick={togglePlay}
       />
 
-      {/* Loading Overlay */}
+      {/* Loading Overlay - Swiss technical indicator */}
       {isResolving && !isPlaying && (
-        <div className="absolute inset-0 bg-black/70 backdrop-blur-sm flex flex-col items-center justify-center z-30">
-          <div className="w-12 h-12 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin mb-3"></div>
-          <span className="text-xs font-semibold text-white tracking-wide">
-            Resolving Stalker Stream Pipeline...
-          </span>
-          <span className="text-[11px] font-mono text-indigo-400 mt-1">
-            Negotiating MAG Ephemeral Token
-          </span>
+        <div className="absolute inset-0 bg-[#121515]/90 flex flex-col items-center justify-center z-30 font-mono text-xs">
+          <div className="w-5 h-5 border-2 border-[#14b8a6] border-t-transparent animate-spin mb-3"></div>
+          <span className="text-[#e3e7e5] uppercase tracking-wider">Acquiring Stalker Stream Feed</span>
+          <span className="text-[10px] text-[#14b8a6] mt-1">MAG250 Auth Handshake</span>
         </div>
       )}
 
-      {/* Error Retry Overlay */}
+      {/* Player Error */}
       {playerError && (
-        <div className="absolute inset-0 bg-black/80 backdrop-blur-md flex flex-col items-center justify-center z-30 p-6 text-center">
-          <div className="w-12 h-12 rounded-2xl bg-rose-500/20 text-rose-400 flex items-center justify-center mb-3">
-            <Radio className="w-6 h-6 animate-pulse" />
-          </div>
-          <h4 className="text-sm font-bold text-white mb-1">Stream Signal Interrupted</h4>
-          <p className="text-xs text-slate-400 max-w-sm mb-4">{playerError}</p>
+        <div className="absolute inset-0 bg-[#121515]/95 flex flex-col items-center justify-center z-30 p-6 text-center font-mono">
+          <span className="text-xs text-[#f43f5e] font-semibold tracking-wider uppercase mb-1">Carrier Signal Loss</span>
+          <p className="text-[11px] text-[#8e9995] mb-3">{playerError}</p>
           <button
-            onClick={handleReload}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white shadow-glow transition-all"
+            onClick={() => {
+              if (hlsRef.current && streamUrl) {
+                hlsRef.current.loadSource(streamUrl);
+                hlsRef.current.startLoad();
+                setPlayerError(null);
+              }
+            }}
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-[#14b8a6] text-[#042f2e] text-xs font-semibold rounded-sm transition-colors duration-150"
           >
-            <RotateCcw className="w-3.5 h-3.5" /> Reconnect Live Feed
+            <RotateCcw className="w-3.5 h-3.5" /> Reconnect
           </button>
         </div>
       )}
 
-      {/* Telemetry Stats Overlay */}
+      {/* Telemetry Stats */}
       {showStats && (
         <StatsOverlay stats={stats} onClose={() => setShowStats(false)} />
       )}
 
       {/* Top OSD Bar */}
       <div
-        className={`absolute top-0 inset-x-0 p-6 bg-gradient-to-b from-black/85 via-black/40 to-transparent flex items-center justify-between transition-opacity duration-300 z-20 ${
-          showControls ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+        className={`absolute top-0 inset-x-0 p-3 bg-gradient-to-b from-[#121515]/95 via-[#121515]/60 to-transparent flex items-center justify-between transition-opacity duration-150 z-20 ${
+          showControls ? 'opacity-100' : 'opacity-0 pointer-events-none'
         }`}
       >
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
           <button
             onClick={onOpenQuickDrawer}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl glass-pill text-xs font-semibold text-white hover:bg-white/15 transition-colors"
+            className="flex items-center gap-1 px-2 py-1 text-xs font-mono bg-[#1b201f]/90 hover:bg-[#262e2c] text-[#e3e7e5] border border-[#2b3331] rounded-sm transition-colors duration-150"
           >
-            <ChevronLeft className="w-4 h-4 text-indigo-400" />
-            <span>Channels</span>
+            <ChevronLeft className="w-3.5 h-3.5 text-[#14b8a6]" />
+            <span>Index</span>
           </button>
 
-          <div className="flex items-center gap-2.5">
-            <span className="px-2.5 py-1 rounded-lg bg-indigo-600/90 font-mono text-xs font-extrabold text-white shadow-glow">
-              CH {channel.number}
+          <div className="flex items-center gap-2">
+            <span className="px-1.5 py-0.5 bg-[#14b8a6] text-[#042f2e] font-mono text-xs font-bold rounded-sm tabular-nums">
+              CH {String(channel.number).padStart(3, '0')}
             </span>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="font-bold text-sm text-white drop-shadow truncate max-w-xs md:max-w-md">
-                  {channel.name}
-                </h3>
+                <span className="font-display font-medium text-xs text-[#e3e7e5] truncate max-w-xs">{channel.name}</span>
                 {channel.hd && (
-                  <span className="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-white/20 text-indigo-300 border border-indigo-400/30">
-                    HD
+                  <span className="px-1 py-0.2 bg-[#222827] text-[#14b8a6] border border-[#2b3331] font-mono text-[8px] font-bold rounded-sm">
+                    1080P
                   </span>
                 )}
               </div>
-              <p className="text-xs text-slate-300 drop-shadow truncate max-w-xs md:max-w-md">
-                {channel.cur_playing || 'Live Transmission'}
-              </p>
+              <p className="font-mono text-[10px] text-[#8e9995] truncate max-w-xs">{channel.cur_playing || 'Live Transmission'}</p>
             </div>
           </div>
         </div>
 
-        {/* Top Right Quick Badges */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           <button
             onClick={onOpenEPG}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl glass-pill text-xs font-medium text-slate-200 hover:text-white hover:bg-white/15 transition-colors"
-            title="Open Program Guide (EPG)"
+            className="flex items-center gap-1 px-2 py-1 text-xs font-mono text-[#c2cbc8] bg-[#1b201f]/90 hover:bg-[#262e2c] border border-[#2b3331] rounded-sm transition-colors duration-150"
+            title="EPG Schedule"
           >
-            <Calendar className="w-3.5 h-3.5 text-cyan-400" />
-            <span className="hidden sm:inline">EPG Guide</span>
+            <Calendar className="w-3 h-3 text-[#14b8a6]" />
+            <span className="hidden sm:inline">Schedule</span>
           </button>
 
           <button
             onClick={() => setShowStats(!showStats)}
-            className={`p-2 rounded-xl glass-pill text-xs transition-colors ${
-              showStats ? 'bg-indigo-600 text-white' : 'text-slate-300 hover:text-white'
+            className={`p-1.5 rounded-sm border transition-colors duration-150 ${
+              showStats ? 'bg-[#14b8a6] text-[#042f2e] border-[#14b8a6]' : 'bg-[#1b201f]/90 text-[#8e9995] border-[#2b3331] hover:text-[#e3e7e5]'
             }`}
             title="Stream Diagnostics"
           >
-            <Activity className="w-4 h-4 text-emerald-400" />
+            <Activity className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>
 
       {/* Bottom OSD Bar */}
       <div
-        className={`absolute bottom-0 inset-x-0 p-6 bg-gradient-to-t from-black/90 via-black/50 to-transparent flex flex-col gap-3 transition-opacity duration-300 z-20 ${
-          showControls ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+        className={`absolute bottom-0 inset-x-0 p-3 bg-gradient-to-t from-[#121515]/95 via-[#121515]/60 to-transparent flex flex-col gap-2 transition-opacity duration-150 z-20 ${
+          showControls ? 'opacity-100' : 'opacity-0 pointer-events-none'
         }`}
       >
-        {/* Progress Bar for Current Show */}
-        <div className="w-full bg-white/15 h-1.5 rounded-full overflow-hidden">
+        {/* Utilitarian Progress Rule */}
+        <div className="w-full bg-[#242b29] h-0.5 rounded-none overflow-hidden">
           <div
-            className="h-full bg-indigo-500 rounded-full shadow-glow"
+            className="h-full bg-[#14b8a6]"
             style={{ width: `${Math.floor(Math.random() * 30 + 40)}%` }}
           />
         </div>
 
-        {/* Control Buttons */}
+        {/* Controls Grid */}
         <div className="flex items-center justify-between">
-          {/* Left: Playback Controls */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             <button
               onClick={onPrevChannel}
-              className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
-              title="Previous Channel (Arrow Up)"
+              className="p-1.5 text-[#8e9995] hover:text-[#e3e7e5] rounded-sm transition-colors duration-150"
+              title="Prev (↑)"
             >
-              <SkipBack className="w-4 h-4" />
+              <SkipBack className="w-3.5 h-3.5" />
             </button>
 
             <button
               onClick={togglePlay}
-              className="w-10 h-10 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white flex items-center justify-center shadow-glow transition-all"
+              className="w-7 h-7 bg-[#14b8a6] text-[#042f2e] rounded-sm flex items-center justify-center transition-colors duration-150"
               title="Play / Pause (Space)"
             >
-              {isPlaying ? (
-                <Pause className="w-5 h-5 fill-current" />
-              ) : (
-                <Play className="w-5 h-5 fill-current ml-0.5" />
-              )}
+              {isPlaying ? <Pause className="w-3.5 h-3.5 fill-current" /> : <Play className="w-3.5 h-3.5 fill-current ml-0.5" />}
             </button>
 
             <button
               onClick={onNextChannel}
-              className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
-              title="Next Channel (Arrow Down)"
+              className="p-1.5 text-[#8e9995] hover:text-[#e3e7e5] rounded-sm transition-colors duration-150"
+              title="Next (↓)"
             >
-              <SkipForward className="w-4 h-4" />
+              <SkipForward className="w-3.5 h-3.5" />
             </button>
 
-            {/* Volume slider */}
-            <div className="flex items-center gap-2 ml-2">
+            {/* Volume */}
+            <div className="flex items-center gap-1.5 ml-2 font-mono text-[10px] text-[#8e9995]">
               <button
                 onClick={toggleMute}
-                className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
-                title="Mute / Unmute (M)"
+                className="p-1 text-[#8e9995] hover:text-[#e3e7e5]"
               >
-                {isMuted || volume === 0 ? (
-                  <VolumeX className="w-4 h-4 text-rose-400" />
-                ) : (
-                  <Volume2 className="w-4 h-4" />
-                )}
+                {isMuted || volume === 0 ? <VolumeX className="w-3.5 h-3.5 text-[#f43f5e]" /> : <Volume2 className="w-3.5 h-3.5" />}
               </button>
               <input
                 type="range"
@@ -482,44 +429,36 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                 step="0.05"
                 value={isMuted ? 0 : volume}
                 onChange={e => handleVolumeChange(parseFloat(e.target.value))}
-                className="w-20 accent-indigo-500 h-1 bg-white/20 rounded-lg cursor-pointer"
+                className="w-16 accent-[#14b8a6] h-1 bg-[#262e2c] cursor-pointer"
               />
             </div>
           </div>
 
-          {/* Right: Aspect, PiP & Fullscreen */}
-          <div className="flex items-center gap-2">
-            {/* Aspect Ratio Switcher */}
+          <div className="flex items-center gap-1.5">
             <button
               onClick={cycleAspectRatio}
-              className="px-2.5 py-1.5 rounded-xl glass-pill font-mono text-xs font-semibold text-slate-200 hover:text-white hover:bg-white/15 transition-colors uppercase"
-              title="Cycle Aspect Ratio (16:9, Fill, Cover, 4:3)"
+              className="px-2 py-0.5 text-[10px] font-mono font-bold bg-[#1b201f] text-[#8e9995] border border-[#2b3331] hover:text-[#e3e7e5] rounded-sm transition-colors duration-150 uppercase"
+              title="Cycle Aspect Ratio"
             >
               {aspectRatio}
             </button>
 
-            {/* Mini Player Toggle */}
             {onToggleMiniPlayer && (
               <button
                 onClick={onToggleMiniPlayer}
-                className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
-                title={isMiniPlayer ? 'Expand Player' : 'Picture-in-Picture Mini Player'}
+                className="p-1.5 text-[#8e9995] hover:text-[#e3e7e5] rounded-sm transition-colors duration-150"
+                title="Picture-in-Picture"
               >
-                <PictureInPicture2 className="w-4 h-4" />
+                <PictureInPicture2 className="w-3.5 h-3.5" />
               </button>
             )}
 
-            {/* Fullscreen Toggle */}
             <button
               onClick={toggleFullscreen}
-              className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
-              title="Toggle Fullscreen (F)"
+              className="p-1.5 text-[#8e9995] hover:text-[#e3e7e5] rounded-sm transition-colors duration-150"
+              title="Fullscreen (F)"
             >
-              {isFullscreen ? (
-                <Minimize2 className="w-4 h-4" />
-              ) : (
-                <Maximize2 className="w-4 h-4" />
-              )}
+              {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
             </button>
           </div>
         </div>
