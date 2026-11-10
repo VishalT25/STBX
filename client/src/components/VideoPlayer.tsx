@@ -270,7 +270,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           ? 'fixed inset-0 z-50 rounded-none w-screen h-screen'
           : isMiniPlayer
           ? 'fixed bottom-6 right-6 w-80 sm:w-96 z-40 border-[#be123c] shadow-analog-maroon'
-          : 'w-full aspect-video shadow-sm'
+          : 'w-full max-w-5xl max-h-[440px] aspect-video mx-auto shadow-sm'
       }`}
     >
       <video

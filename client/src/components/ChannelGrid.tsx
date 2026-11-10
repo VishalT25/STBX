@@ -46,7 +46,7 @@ export const ChannelGrid: React.FC<ChannelGridProps> = ({
   }
 
   return (
-    <div className="flex-1 overflow-y-auto px-4 md:px-6 pb-16 pt-2">
+    <div className="w-full px-4 md:px-6 pb-24 pt-2">
       {viewMode === 'grid' ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-2.5">
           {channels.map(channel => (
