@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { StalkerChannel, ViewMode } from '../types';
-import { Bookmark, Play, Radio, Monitor } from 'lucide-react';
+import { Bookmark, Play, Monitor } from 'lucide-react';
 
 interface ChannelCardProps {
   channel: StalkerChannel;
@@ -32,16 +32,16 @@ export const ChannelCard: React.FC<ChannelCardProps> = ({
         onClick={() => onSelect(channel)}
         className={`flex items-center justify-between p-2.5 rounded-sm cursor-pointer border transition-colors duration-150 ${
           isSelected
-            ? 'bg-[#1b2523] border-[#14b8a6]'
-            : 'bg-[#181d1c] hover:bg-[#1f2524] border-[#262e2c]'
+            ? 'bg-[#221f17] border-[#f59e0b]'
+            : 'bg-[#181a19] hover:bg-[#1f2220] border-[#252827]'
         }`}
       >
         <div className="flex items-center gap-3 min-w-0">
-          <span className="font-mono text-xs font-semibold w-8 text-[#14b8a6] tabular-nums">
+          <span className="font-mono text-xs font-semibold w-8 text-[#f59e0b] tabular-nums">
             {String(channel.number).padStart(3, '0')}
           </span>
 
-          <div className="w-8 h-8 rounded-sm bg-[#121515] border border-[#2b3331] flex items-center justify-center shrink-0 overflow-hidden">
+          <div className="w-8 h-8 rounded-sm bg-[#131414] border border-[#2b2e2d] flex items-center justify-center shrink-0 overflow-hidden">
             {channel.logo && !imgError ? (
               <img
                 src={channel.logo}
@@ -50,20 +50,20 @@ export const ChannelCard: React.FC<ChannelCardProps> = ({
                 className="w-full h-full object-cover"
               />
             ) : (
-              <Monitor className="w-4 h-4 text-[#8e9995]" />
+              <Monitor className="w-4 h-4 text-[#929895]" />
             )}
           </div>
 
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <span className="font-display font-medium text-xs text-[#e3e7e5] truncate">{channel.name}</span>
+              <span className="font-display font-medium text-xs text-[#e8eae8] truncate">{channel.name}</span>
               {channel.hd && (
-                <span className="px-1 py-0.2 font-mono text-[9px] font-semibold bg-[#222827] text-[#14b8a6] border border-[#2b3331] rounded-sm">
+                <span className="px-1 py-0.2 font-mono text-[9px] font-semibold bg-[#242726] text-[#f59e0b] border border-[#2b2e2d] rounded-sm">
                   HD
                 </span>
               )}
             </div>
-            <p className="text-[11px] text-[#8e9995] truncate mt-0.5">
+            <p className="text-[11px] text-[#929895] truncate mt-0.5">
               {channel.cur_playing || 'Live Transmission'}
             </p>
           </div>
@@ -73,17 +73,17 @@ export const ChannelCard: React.FC<ChannelCardProps> = ({
           <button
             onClick={handleFavClick}
             className={`p-1.5 rounded-sm transition-colors duration-150 ${
-              isFavorite ? 'text-[#14b8a6]' : 'text-[#5a6662] hover:text-[#e3e7e5]'
+              isFavorite ? 'text-[#f59e0b]' : 'text-[#616865] hover:text-[#e8eae8]'
             }`}
             title={isFavorite ? 'Bookmarked' : 'Add Bookmark'}
           >
-            <Bookmark className={`w-3.5 h-3.5 ${isFavorite ? 'fill-[#14b8a6]' : ''}`} />
+            <Bookmark className={`w-3.5 h-3.5 ${isFavorite ? 'fill-[#f59e0b]' : ''}`} />
           </button>
 
           <button
             onClick={() => onSelect(channel)}
             className={`p-1.5 rounded-sm transition-colors duration-150 ${
-              isSelected ? 'bg-[#14b8a6] text-[#042f2e]' : 'text-[#8e9995] hover:text-[#e3e7e5]'
+              isSelected ? 'bg-[#f59e0b] text-[#1c1404]' : 'text-[#929895] hover:text-[#e8eae8]'
             }`}
           >
             <Play className="w-3.5 h-3.5 fill-current" />
@@ -93,34 +93,34 @@ export const ChannelCard: React.FC<ChannelCardProps> = ({
     );
   }
 
-  // Swiss Grid Card View - Single planar surface, no cards inside cards!
+  // Swiss Grid Card View - Single planar surface, warm amber glow
   return (
     <div
       onClick={() => onSelect(channel)}
       className={`p-3 rounded-sm cursor-pointer border transition-colors duration-150 flex flex-col justify-between ${
         isSelected
-          ? 'bg-[#1b2523] border-[#14b8a6] ring-1 ring-[#14b8a6]'
-          : 'bg-[#171b1a] hover:bg-[#1d2221] border-[#262e2c]'
+          ? 'bg-[#221f17] border-[#f59e0b] shadow-analog-amber ring-1 ring-[#f59e0b]/50'
+          : 'bg-[#181a19] hover:bg-[#1e201f] border-[#252827]'
       }`}
     >
       {/* Top Header of Cell */}
-      <div className="flex items-center justify-between mb-2 pb-2 border-b border-[#242b29]">
-        <span className="font-mono text-xs font-bold text-[#14b8a6] tabular-nums">
+      <div className="flex items-center justify-between mb-2 pb-2 border-b border-[#252827]">
+        <span className="font-mono text-xs font-bold text-[#f59e0b] tabular-nums">
           CH {String(channel.number).padStart(3, '0')}
         </span>
 
         <button
           onClick={handleFavClick}
           className={`p-1 rounded-sm transition-colors duration-150 ${
-            isFavorite ? 'text-[#14b8a6]' : 'text-[#5a6662] hover:text-[#e3e7e5]'
+            isFavorite ? 'text-[#f59e0b]' : 'text-[#616865] hover:text-[#e8eae8]'
           }`}
         >
-          <Bookmark className={`w-3.5 h-3.5 ${isFavorite ? 'fill-[#14b8a6]' : ''}`} />
+          <Bookmark className={`w-3.5 h-3.5 ${isFavorite ? 'fill-[#f59e0b]' : ''}`} />
         </button>
       </div>
 
       {/* Media Aspect Window */}
-      <div className="relative aspect-video bg-[#121515] border border-[#2b3331] rounded-sm overflow-hidden mb-2.5 flex items-center justify-center">
+      <div className="relative aspect-video bg-[#131414] border border-[#2b2e2d] rounded-sm overflow-hidden mb-2.5 flex items-center justify-center">
         {channel.logo && !imgError ? (
           <img
             src={channel.logo}
@@ -129,21 +129,21 @@ export const ChannelCard: React.FC<ChannelCardProps> = ({
             className="w-full h-full object-cover"
           />
         ) : (
-          <div className="flex flex-col items-center justify-center text-[#5a6662]">
-            <Monitor className="w-6 h-6 text-[#14b8a6]/70 mb-1" />
+          <div className="flex flex-col items-center justify-center text-[#616865]">
+            <Monitor className="w-6 h-6 text-[#f59e0b]/70 mb-1" />
             <span className="font-mono text-[9px] tracking-widest uppercase">FEED CH-{channel.number}</span>
           </div>
         )}
 
         {isSelected && (
-          <div className="absolute top-2 left-2 px-1.5 py-0.5 rounded-sm bg-[#14b8a6] text-[#042f2e] font-mono text-[9px] font-bold flex items-center gap-1">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#042f2e]"></span>
+          <div className="absolute top-2 left-2 px-1.5 py-0.5 rounded-sm bg-[#f59e0b] text-[#1c1404] font-mono text-[9px] font-bold flex items-center gap-1 shadow-sm">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#1c1404]"></span>
             ACTIVE
           </div>
         )}
 
         {channel.hd && (
-          <div className="absolute bottom-2 right-2 px-1 py-0.2 bg-[#121515]/90 border border-[#2b3331] text-[#8e9995] font-mono text-[8px] font-bold rounded-sm">
+          <div className="absolute bottom-2 right-2 px-1 py-0.2 bg-[#131414]/90 border border-[#2b2e2d] text-[#929895] font-mono text-[8px] font-bold rounded-sm">
             1080P
           </div>
         )}
@@ -151,15 +151,15 @@ export const ChannelCard: React.FC<ChannelCardProps> = ({
 
       {/* Info Hierarchy */}
       <div className="min-w-0">
-        <h4 className="font-display font-medium text-xs text-[#e3e7e5] truncate">{channel.name}</h4>
-        <p className="font-mono text-[11px] text-[#8e9995] truncate mt-1">
+        <h4 className="font-display font-medium text-xs text-[#e8eae8] truncate">{channel.name}</h4>
+        <p className="font-mono text-[11px] text-[#929895] truncate mt-1">
           {channel.cur_playing || 'Scheduled Feed'}
         </p>
 
         {/* Minimal Swiss Progress Rule */}
-        <div className="mt-2.5 w-full bg-[#242b29] h-1 rounded-none overflow-hidden">
+        <div className="mt-2.5 w-full bg-[#252827] h-1 rounded-none overflow-hidden">
           <div
-            className={`h-full ${isSelected ? 'bg-[#14b8a6]' : 'bg-[#3d4744]'}`}
+            className={`h-full ${isSelected ? 'bg-[#f59e0b]' : 'bg-[#3f4442]'}`}
             style={{ width: `${Math.floor(Math.random() * 40 + 35)}%` }}
           />
         </div>

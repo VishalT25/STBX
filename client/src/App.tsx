@@ -45,6 +45,7 @@ export function App() {
   const [isQuickDrawerOpen, setIsQuickDrawerOpen] = useState<boolean>(false);
   const [isEPGOpen, setIsEPGOpen] = useState<boolean>(false);
   const [isMiniPlayer, setIsMiniPlayer] = useState<boolean>(false);
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState<boolean>(false);
 
   const displayedChannels = useMemo(() => {
     if (viewFilter === 'favorites') {
@@ -68,7 +69,7 @@ export function App() {
   });
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[#121515] text-[#e3e7e5] font-sans antialiased">
+    <div className="flex h-screen w-screen overflow-hidden bg-[#131414] text-[#e8eae8] font-sans antialiased">
       {/* Swiss Sidebar */}
       <Sidebar
         profiles={profiles}
@@ -82,6 +83,8 @@ export function App() {
         onSelectGenre={setSelectedGenreId}
         onSelectViewFilter={setViewFilter}
         onOpenSettings={() => setIsSettingsOpen(true)}
+        isMobileOpen={isMobileSidebarOpen}
+        onMobileClose={() => setIsMobileSidebarOpen(false)}
       />
 
       {/* Main Grid Viewport */}
@@ -95,12 +98,13 @@ export function App() {
           viewMode={viewMode}
           onViewModeChange={setViewMode}
           onOpenSettings={() => setIsSettingsOpen(true)}
+          onToggleMobileMenu={() => setIsMobileSidebarOpen(prev => !prev)}
           activeChannelName={currentChannel?.name}
         />
 
         <div className="flex-1 overflow-y-auto flex flex-col">
           {/* Main Video Monitor Stage */}
-          <div className="p-6 pb-2">
+          <div className="p-4 md:p-6 pb-2">
             <VideoPlayer
               channel={currentChannel}
               streamUrl={currentStreamUrl}
@@ -116,21 +120,21 @@ export function App() {
           </div>
 
           {/* Section Sub-header */}
-          <div className="px-6 pt-3 pb-2 flex items-center justify-between border-b border-[#202624] mx-6 mb-2">
+          <div className="px-4 md:px-6 pt-3 pb-2 flex items-center justify-between border-b border-[#222524] mx-4 md:mx-6 mb-2">
             <div className="flex items-center gap-2">
-              <span className="font-mono text-xs uppercase font-bold text-[#e3e7e5] tracking-wider">
+              <span className="font-mono text-xs uppercase font-bold text-[#e8eae8] tracking-wider">
                 {viewFilter === 'favorites'
                   ? 'Bookmarked Channels'
                   : viewFilter === 'recent'
                   ? 'Recent History'
                   : genres.find(g => g.id === selectedGenreId)?.title || 'All Broadcast Channels'}
               </span>
-              <span className="font-mono text-[10px] px-1.5 py-0.2 bg-[#1b201f] text-[#14b8a6] border border-[#2b3331] rounded-sm tabular-nums">
+              <span className="font-mono text-[10px] px-1.5 py-0.2 bg-[#1a1c1b] text-[#f59e0b] border border-[#2b2e2d] rounded-sm tabular-nums">
                 {displayedChannels.length} ENTRIES
               </span>
             </div>
 
-            <div className="font-mono text-[10px] text-[#8e9995] hidden sm:flex items-center gap-2">
+            <div className="font-mono text-[10px] text-[#929895] hidden sm:flex items-center gap-2">
               <span>NAVIGATE: [↑] [↓]</span>
               <span>SURF: [Q]</span>
               <span>EPG: [E]</span>

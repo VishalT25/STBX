@@ -135,7 +135,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
               hls.recoverMediaError();
               break;
             default:
-              setPlayerError('Stream carrier loss. Retrying sync...');
+              setPlayerError('Stream signal interrupted. Re-syncing...');
               hls.destroy();
               break;
           }
@@ -253,10 +253,10 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
   if (!channel) {
     return (
-      <div className="bg-[#171b1a] border border-[#2b3331] rounded-sm aspect-video flex flex-col items-center justify-center text-[#8e9995] p-8">
-        <Radio className="w-10 h-10 text-[#5a6662] mb-2" />
-        <h3 className="font-display font-medium text-xs text-[#c2cbc8] uppercase tracking-wider">No Feed Selected</h3>
-        <p className="font-mono text-[11px] text-[#5a6662] mt-1">Select a broadcast frequency from the index to start pipeline.</p>
+      <div className="bg-[#181a19] border border-[#2b2e2d] rounded-sm aspect-video flex flex-col items-center justify-center text-[#929895] p-8">
+        <Radio className="w-10 h-10 text-[#616865] mb-2" />
+        <h3 className="font-display font-medium text-xs text-[#e8eae8] uppercase tracking-wider">No Feed Selected</h3>
+        <p className="font-mono text-[11px] text-[#616865] mt-1">Select a broadcast frequency from the index to start pipeline.</p>
       </div>
     );
   }
@@ -265,12 +265,12 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     <div
       ref={containerRef}
       onMouseMove={handleMouseMove}
-      className={`relative bg-[#0d0f0f] border border-[#2b3331] rounded-sm flex items-center justify-center select-none overflow-hidden transition-colors duration-150 ${
+      className={`relative bg-[#0d0f0f] border border-[#2b2e2d] rounded-sm flex items-center justify-center select-none overflow-hidden transition-colors duration-150 ${
         isFullscreen
           ? 'fixed inset-0 z-50 rounded-none w-screen h-screen'
           : isMiniPlayer
-          ? 'fixed bottom-6 right-6 w-96 z-40 border-[#14b8a6]'
-          : 'w-full aspect-video'
+          ? 'fixed bottom-6 right-6 w-80 sm:w-96 z-40 border-[#f59e0b] shadow-analog-amber'
+          : 'w-full aspect-video shadow-sm'
       }`}
     >
       <video
@@ -284,20 +284,20 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         onClick={togglePlay}
       />
 
-      {/* Loading Overlay - Swiss technical indicator */}
+      {/* Loading Overlay */}
       {isResolving && !isPlaying && (
-        <div className="absolute inset-0 bg-[#121515]/90 flex flex-col items-center justify-center z-30 font-mono text-xs">
-          <div className="w-5 h-5 border-2 border-[#14b8a6] border-t-transparent animate-spin mb-3"></div>
-          <span className="text-[#e3e7e5] uppercase tracking-wider">Acquiring Stalker Stream Feed</span>
-          <span className="text-[10px] text-[#14b8a6] mt-1">MAG250 Auth Handshake</span>
+        <div className="absolute inset-0 bg-[#131414]/90 flex flex-col items-center justify-center z-30 font-mono text-xs">
+          <div className="w-5 h-5 border-2 border-[#f59e0b] border-t-transparent animate-spin mb-3"></div>
+          <span className="text-[#e8eae8] uppercase tracking-wider">Acquiring Stalker Stream Feed</span>
+          <span className="text-[10px] text-[#f59e0b] mt-1">MAG250 Auth Handshake</span>
         </div>
       )}
 
       {/* Player Error */}
       {playerError && (
-        <div className="absolute inset-0 bg-[#121515]/95 flex flex-col items-center justify-center z-30 p-6 text-center font-mono">
+        <div className="absolute inset-0 bg-[#131414]/95 flex flex-col items-center justify-center z-30 p-6 text-center font-mono">
           <span className="text-xs text-[#f43f5e] font-semibold tracking-wider uppercase mb-1">Carrier Signal Loss</span>
-          <p className="text-[11px] text-[#8e9995] mb-3">{playerError}</p>
+          <p className="text-[11px] text-[#929895] mb-3">{playerError}</p>
           <button
             onClick={() => {
               if (hlsRef.current && streamUrl) {
@@ -306,7 +306,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                 setPlayerError(null);
               }
             }}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-[#14b8a6] text-[#042f2e] text-xs font-semibold rounded-sm transition-colors duration-150"
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-[#f59e0b] text-[#1c1404] text-xs font-semibold rounded-sm transition-colors duration-150 shadow-sm"
           >
             <RotateCcw className="w-3.5 h-3.5" /> Reconnect
           </button>
@@ -320,33 +320,33 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
       {/* Top OSD Bar */}
       <div
-        className={`absolute top-0 inset-x-0 p-3 bg-gradient-to-b from-[#121515]/95 via-[#121515]/60 to-transparent flex items-center justify-between transition-opacity duration-150 z-20 ${
+        className={`absolute top-0 inset-x-0 p-3 bg-gradient-to-b from-[#131414]/95 via-[#131414]/60 to-transparent flex items-center justify-between transition-opacity duration-150 z-20 ${
           showControls ? 'opacity-100' : 'opacity-0 pointer-events-none'
         }`}
       >
         <div className="flex items-center gap-2.5">
           <button
             onClick={onOpenQuickDrawer}
-            className="flex items-center gap-1 px-2 py-1 text-xs font-mono bg-[#1b201f]/90 hover:bg-[#262e2c] text-[#e3e7e5] border border-[#2b3331] rounded-sm transition-colors duration-150"
+            className="flex items-center gap-1 px-2 py-1 text-xs font-mono bg-[#1a1c1b]/90 hover:bg-[#262928] text-[#e8eae8] border border-[#2b2e2d] rounded-sm transition-colors duration-150"
           >
-            <ChevronLeft className="w-3.5 h-3.5 text-[#14b8a6]" />
+            <ChevronLeft className="w-3.5 h-3.5 text-[#f59e0b]" />
             <span>Index</span>
           </button>
 
           <div className="flex items-center gap-2">
-            <span className="px-1.5 py-0.5 bg-[#14b8a6] text-[#042f2e] font-mono text-xs font-bold rounded-sm tabular-nums">
+            <span className="px-1.5 py-0.5 bg-[#f59e0b] text-[#1c1404] font-mono text-xs font-bold rounded-sm tabular-nums">
               CH {String(channel.number).padStart(3, '0')}
             </span>
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-display font-medium text-xs text-[#e3e7e5] truncate max-w-xs">{channel.name}</span>
+                <span className="font-display font-medium text-xs text-[#e8eae8] truncate max-w-[140px] sm:max-w-xs">{channel.name}</span>
                 {channel.hd && (
-                  <span className="px-1 py-0.2 bg-[#222827] text-[#14b8a6] border border-[#2b3331] font-mono text-[8px] font-bold rounded-sm">
+                  <span className="px-1 py-0.2 bg-[#242726] text-[#f59e0b] border border-[#2b2e2d] font-mono text-[8px] font-bold rounded-sm">
                     1080P
                   </span>
                 )}
               </div>
-              <p className="font-mono text-[10px] text-[#8e9995] truncate max-w-xs">{channel.cur_playing || 'Live Transmission'}</p>
+              <p className="font-mono text-[10px] text-[#929895] truncate max-w-[140px] sm:max-w-xs">{channel.cur_playing || 'Live Transmission'}</p>
             </div>
           </div>
         </div>
@@ -354,17 +354,17 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
         <div className="flex items-center gap-1.5">
           <button
             onClick={onOpenEPG}
-            className="flex items-center gap-1 px-2 py-1 text-xs font-mono text-[#c2cbc8] bg-[#1b201f]/90 hover:bg-[#262e2c] border border-[#2b3331] rounded-sm transition-colors duration-150"
+            className="flex items-center gap-1 px-2 py-1 text-xs font-mono text-[#c8cdc9] bg-[#1a1c1b]/90 hover:bg-[#262928] border border-[#2b2e2d] rounded-sm transition-colors duration-150"
             title="EPG Schedule"
           >
-            <Calendar className="w-3 h-3 text-[#14b8a6]" />
+            <Calendar className="w-3 h-3 text-[#f59e0b]" />
             <span className="hidden sm:inline">Schedule</span>
           </button>
 
           <button
             onClick={() => setShowStats(!showStats)}
             className={`p-1.5 rounded-sm border transition-colors duration-150 ${
-              showStats ? 'bg-[#14b8a6] text-[#042f2e] border-[#14b8a6]' : 'bg-[#1b201f]/90 text-[#8e9995] border-[#2b3331] hover:text-[#e3e7e5]'
+              showStats ? 'bg-[#f59e0b] text-[#1c1404] border-[#f59e0b]' : 'bg-[#1a1c1b]/90 text-[#929895] border-[#2b2e2d] hover:text-[#e8eae8]'
             }`}
             title="Stream Diagnostics"
           >
@@ -375,14 +375,14 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
       {/* Bottom OSD Bar */}
       <div
-        className={`absolute bottom-0 inset-x-0 p-3 bg-gradient-to-t from-[#121515]/95 via-[#121515]/60 to-transparent flex flex-col gap-2 transition-opacity duration-150 z-20 ${
+        className={`absolute bottom-0 inset-x-0 p-3 bg-gradient-to-t from-[#131414]/95 via-[#131414]/60 to-transparent flex flex-col gap-2 transition-opacity duration-150 z-20 ${
           showControls ? 'opacity-100' : 'opacity-0 pointer-events-none'
         }`}
       >
-        {/* Utilitarian Progress Rule */}
-        <div className="w-full bg-[#242b29] h-0.5 rounded-none overflow-hidden">
+        {/* Utilitarian Progress Rule with warm amber glow */}
+        <div className="w-full bg-[#252827] h-0.5 rounded-none overflow-hidden">
           <div
-            className="h-full bg-[#14b8a6]"
+            className="h-full bg-[#f59e0b] shadow-analog-amber"
             style={{ width: `${Math.floor(Math.random() * 30 + 40)}%` }}
           />
         </div>
@@ -392,7 +392,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           <div className="flex items-center gap-2">
             <button
               onClick={onPrevChannel}
-              className="p-1.5 text-[#8e9995] hover:text-[#e3e7e5] rounded-sm transition-colors duration-150"
+              className="p-1.5 text-[#929895] hover:text-[#e8eae8] rounded-sm transition-colors duration-150"
               title="Prev (↑)"
             >
               <SkipBack className="w-3.5 h-3.5" />
@@ -400,7 +400,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
             <button
               onClick={togglePlay}
-              className="w-7 h-7 bg-[#14b8a6] text-[#042f2e] rounded-sm flex items-center justify-center transition-colors duration-150"
+              className="w-7 h-7 bg-[#f59e0b] text-[#1c1404] rounded-sm flex items-center justify-center transition-colors duration-150 shadow-sm"
               title="Play / Pause (Space)"
             >
               {isPlaying ? <Pause className="w-3.5 h-3.5 fill-current" /> : <Play className="w-3.5 h-3.5 fill-current ml-0.5" />}
@@ -408,17 +408,17 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
             <button
               onClick={onNextChannel}
-              className="p-1.5 text-[#8e9995] hover:text-[#e3e7e5] rounded-sm transition-colors duration-150"
+              className="p-1.5 text-[#929895] hover:text-[#e8eae8] rounded-sm transition-colors duration-150"
               title="Next (↓)"
             >
               <SkipForward className="w-3.5 h-3.5" />
             </button>
 
             {/* Volume */}
-            <div className="flex items-center gap-1.5 ml-2 font-mono text-[10px] text-[#8e9995]">
+            <div className="flex items-center gap-1.5 ml-2 font-mono text-[10px] text-[#929895]">
               <button
                 onClick={toggleMute}
-                className="p-1 text-[#8e9995] hover:text-[#e3e7e5]"
+                className="p-1 text-[#929895] hover:text-[#e8eae8]"
               >
                 {isMuted || volume === 0 ? <VolumeX className="w-3.5 h-3.5 text-[#f43f5e]" /> : <Volume2 className="w-3.5 h-3.5" />}
               </button>
@@ -429,7 +429,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                 step="0.05"
                 value={isMuted ? 0 : volume}
                 onChange={e => handleVolumeChange(parseFloat(e.target.value))}
-                className="w-16 accent-[#14b8a6] h-1 bg-[#262e2c] cursor-pointer"
+                className="w-14 sm:w-16 accent-[#f59e0b] h-1 bg-[#262928] cursor-pointer"
               />
             </div>
           </div>
@@ -437,7 +437,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           <div className="flex items-center gap-1.5">
             <button
               onClick={cycleAspectRatio}
-              className="px-2 py-0.5 text-[10px] font-mono font-bold bg-[#1b201f] text-[#8e9995] border border-[#2b3331] hover:text-[#e3e7e5] rounded-sm transition-colors duration-150 uppercase"
+              className="px-2 py-0.5 text-[10px] font-mono font-bold bg-[#1a1c1b] text-[#929895] border border-[#2b2e2d] hover:text-[#e8eae8] rounded-sm transition-colors duration-150 uppercase"
               title="Cycle Aspect Ratio"
             >
               {aspectRatio}
@@ -446,7 +446,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
             {onToggleMiniPlayer && (
               <button
                 onClick={onToggleMiniPlayer}
-                className="p-1.5 text-[#8e9995] hover:text-[#e3e7e5] rounded-sm transition-colors duration-150"
+                className="p-1.5 text-[#929895] hover:text-[#e8eae8] rounded-sm transition-colors duration-150"
                 title="Picture-in-Picture"
               >
                 <PictureInPicture2 className="w-3.5 h-3.5" />
@@ -455,7 +455,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
             <button
               onClick={toggleFullscreen}
-              className="p-1.5 text-[#8e9995] hover:text-[#e3e7e5] rounded-sm transition-colors duration-150"
+              className="p-1.5 text-[#929895] hover:text-[#e8eae8] rounded-sm transition-colors duration-150"
               title="Fullscreen (F)"
             >
               {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}

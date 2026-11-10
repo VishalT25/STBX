@@ -14,26 +14,29 @@ export default {
         mono: ['IBM Plex Mono', 'monospace'],
       },
       colors: {
-        aquamarine: {
-          50: '#f0fdfa',
-          100: '#ccfbf1',
-          200: '#99f6e4',
-          300: '#5eead4',
-          400: '#2dd4bf',
-          500: '#14b8a6',
-          600: '#0d9488',
-          700: '#0f766e',
+        amber: {
+          50: '#fffbeb',
+          100: '#fef3c7',
+          200: '#fde68a',
+          300: '#fcd34d',
+          400: '#fbbf24',
+          500: '#f59e0b',
+          600: '#d97706',
+          700: '#b45309',
         },
         analog: {
-          canvas: '#121515',
-          panel: '#171b1a',
-          surface: '#1d2221',
-          hover: '#242a29',
-          border: '#2b3331',
-          subtle: '#3b4542',
-          muted: '#8e9995',
-          text: '#e3e7e5',
+          canvas: '#131414',
+          panel: '#181a19',
+          surface: '#1e201f',
+          hover: '#262928',
+          border: '#2b2e2d',
+          subtle: '#3d4240',
+          muted: '#929895',
+          text: '#e8eae8',
         }
+      },
+      boxShadow: {
+        'analog-amber': '0 0 20px -3px rgba(245, 158, 11, 0.25)',
       }
     },
   },
@@ -43,16 +46,16 @@ export default {
   daisyui: {
     themes: [
       {
-        swissanalog: {
-          "primary": "#14b8a6",          // Aquamarine
-          "primary-content": "#042f2e",
-          "secondary": "#38bdf8",
-          "accent": "#f59e0b",
-          "neutral": "#242a29",
-          "base-100": "#121515",        // Warm analog canvas
-          "base-200": "#171b1a",        // Structured panels
-          "base-300": "#222827",        // Sub-elements / borders
-          "base-content": "#e3e7e5",    // Warm off-white
+        warmamber: {
+          "primary": "#f59e0b",          // Warm analog amber
+          "primary-content": "#1c1404",
+          "secondary": "#fbbf24",        // Golden highlight
+          "accent": "#ea580c",           // Warm orange
+          "neutral": "#262928",
+          "base-100": "#131414",        // Warm analog canvas
+          "base-200": "#181a19",        // Panels
+          "base-300": "#242726",        // Surface / borders
+          "base-content": "#e8eae8",    // Warm off-white
           "info": "#38bdf8",
           "success": "#10b981",
           "warning": "#f59e0b",
@@ -60,7 +63,7 @@ export default {
         },
       }
     ],
-    defaultTheme: "swissanalog",
+    defaultTheme: "warmamber",
     logs: false,
   }
 }

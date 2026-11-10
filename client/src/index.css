@@ -8,37 +8,37 @@
   }
 
   body {
-    background-color: #121515;
-    color: #e3e7e5;
+    background-color: #131414;
+    color: #e8eae8;
     font-family: 'Instrument Sans', sans-serif;
     user-select: none;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
-  /* Crisp Swiss typography defaults */
+  /* Crisp Swiss typography */
   h1, h2, h3, h4 {
     font-family: 'Space Grotesk', sans-serif;
     letter-spacing: -0.02em;
   }
 
-  /* Clean subtle scrollbar */
+  /* Subtle Warm Analog scrollbar */
   ::-webkit-scrollbar {
     width: 4px;
     height: 4px;
   }
 
   ::-webkit-scrollbar-track {
-    background: #171b1a;
+    background: #181a19;
   }
 
   ::-webkit-scrollbar-thumb {
-    background: #2b3331;
+    background: #2b2e2d;
     border-radius: 2px;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: #14b8a6;
+    background: #f59e0b;
   }
 }
 
