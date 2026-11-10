@@ -27,26 +27,26 @@ export const QuickChannelDrawer: React.FC<QuickChannelDrawerProps> = ({
   );
 
   return (
-    <div className="absolute inset-y-0 left-0 z-50 w-72 bg-[#181a19] border-r border-[#2b2e2d] shadow-xl flex flex-col font-mono text-xs">
-      <div className="p-3 border-b border-[#2b2e2d] flex items-center justify-between bg-[#151716]">
-        <div className="flex items-center gap-2 text-[#e8eae8] font-bold">
-          <Radio className="w-3.5 h-3.5 text-[#f59e0b]" />
+    <div className="absolute inset-y-0 left-0 z-50 w-72 bg-[#191718] border-r border-[#30292b] shadow-xl flex flex-col font-mono text-xs">
+      <div className="p-3 border-b border-[#30292b] flex items-center justify-between bg-[#161415]">
+        <div className="flex items-center gap-2 text-[#eae5e6] font-bold">
+          <Radio className="w-3.5 h-3.5 text-[#fb7185]" />
           <span>Quick Selector</span>
         </div>
-        <button onClick={onClose} className="text-[#929895] hover:text-[#e8eae8]">
+        <button onClick={onClose} className="text-[#9a8e91] hover:text-[#eae5e6]">
           <X className="w-4 h-4" />
         </button>
       </div>
 
-      <div className="p-2 border-b border-[#2b2e2d] bg-[#151716]">
+      <div className="p-2 border-b border-[#30292b] bg-[#161415]">
         <div className="relative">
-          <Search className="w-3.5 h-3.5 text-[#929895] absolute left-2.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-3.5 h-3.5 text-[#9a8e91] absolute left-2.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={filter}
             onChange={e => setFilter(e.target.value)}
             placeholder="Search index..."
-            className="w-full bg-[#1a1c1b] text-[#e8eae8] pl-8 pr-2.5 py-1 border border-[#2b2e2d] focus:border-[#f59e0b] focus:outline-none rounded-sm text-xs"
+            className="w-full bg-[#1d1a1b] text-[#eae5e6] pl-8 pr-2.5 py-1 border border-[#30292b] focus:border-[#be123c] focus:outline-none rounded-sm text-xs"
             autoFocus
           />
         </div>
@@ -64,8 +64,8 @@ export const QuickChannelDrawer: React.FC<QuickChannelDrawerProps> = ({
               }}
               className={`w-full text-left p-2 rounded-sm transition-colors duration-150 flex items-center justify-between ${
                 isSelected
-                  ? 'bg-[#f59e0b] text-[#1c1404] font-semibold shadow-sm'
-                  : 'text-[#c8cdc9] hover:bg-[#222524] hover:text-[#e8eae8]'
+                  ? 'bg-[#be123c] text-[#fff1f2] font-semibold shadow-sm'
+                  : 'text-[#d4cbcd] hover:bg-[#252123] hover:text-[#eae5e6]'
               }`}
             >
               <div className="flex items-center gap-2 truncate">

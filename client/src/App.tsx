@@ -69,7 +69,7 @@ export function App() {
   });
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[#131414] text-[#e8eae8] font-sans antialiased">
+    <div className="flex h-screen w-screen overflow-hidden bg-[#141314] text-[#eae5e6] font-sans antialiased">
       {/* Swiss Sidebar */}
       <Sidebar
         profiles={profiles}
@@ -120,21 +120,21 @@ export function App() {
           </div>
 
           {/* Section Sub-header */}
-          <div className="px-4 md:px-6 pt-3 pb-2 flex items-center justify-between border-b border-[#222524] mx-4 md:mx-6 mb-2">
+          <div className="px-4 md:px-6 pt-3 pb-2 flex items-center justify-between border-b border-[#292426] mx-4 md:mx-6 mb-2">
             <div className="flex items-center gap-2">
-              <span className="font-mono text-xs uppercase font-bold text-[#e8eae8] tracking-wider">
+              <span className="font-mono text-xs uppercase font-bold text-[#eae5e6] tracking-wider">
                 {viewFilter === 'favorites'
                   ? 'Bookmarked Channels'
                   : viewFilter === 'recent'
                   ? 'Recent History'
                   : genres.find(g => g.id === selectedGenreId)?.title || 'All Broadcast Channels'}
               </span>
-              <span className="font-mono text-[10px] px-1.5 py-0.2 bg-[#1a1c1b] text-[#f59e0b] border border-[#2b2e2d] rounded-sm tabular-nums">
+              <span className="font-mono text-[10px] px-1.5 py-0.2 bg-[#1d1a1b] text-[#fb7185] border border-[#30292b] rounded-sm tabular-nums">
                 {displayedChannels.length} ENTRIES
               </span>
             </div>
 
-            <div className="font-mono text-[10px] text-[#929895] hidden sm:flex items-center gap-2">
+            <div className="font-mono text-[10px] text-[#9a8e91] hidden sm:flex items-center gap-2">
               <span>NAVIGATE: [↑] [↓]</span>
               <span>SURF: [Q]</span>
               <span>EPG: [E]</span>

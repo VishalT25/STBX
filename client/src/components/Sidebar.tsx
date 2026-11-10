@@ -50,29 +50,29 @@ export const Sidebar: React.FC<SidebarProps> = ({
       )}
 
       <aside
-        className={`fixed md:static inset-y-0 left-0 z-40 w-64 bg-[#181a19] border-r border-[#2b2e2d] flex flex-col h-screen select-none shrink-0 transition-transform duration-200 ease-in-out md:translate-x-0 ${
+        className={`fixed md:static inset-y-0 left-0 z-40 w-64 bg-[#191718] border-r border-[#30292b] flex flex-col h-screen select-none shrink-0 transition-transform duration-200 ease-in-out md:translate-x-0 ${
           isMobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
         }`}
       >
         {/* Brand Header */}
-        <div className="p-4 border-b border-[#2b2e2d] flex items-center justify-between">
+        <div className="p-4 border-b border-[#30292b] flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-7 h-7 bg-[#f59e0b] text-[#1c1404] flex items-center justify-center font-display font-bold text-xs rounded-sm shadow-sm">
+            <div className="w-7 h-7 bg-[#be123c] text-[#fff1f2] flex items-center justify-center font-display font-bold text-xs rounded-sm shadow-sm">
               AU
             </div>
             <div>
               <div className="flex items-baseline gap-1.5">
-                <span className="font-display font-bold text-sm tracking-tight text-[#e8eae8]">AURA</span>
-                <span className="font-mono text-[10px] text-[#929895]">IPTV/STB</span>
+                <span className="font-display font-bold text-sm tracking-tight text-[#eae5e6]">AURA</span>
+                <span className="font-mono text-[10px] text-[#9a8e91]">IPTV/STB</span>
               </div>
-              <p className="font-mono text-[9px] text-[#f59e0b] uppercase tracking-wider">Ministra Gateway</p>
+              <p className="font-mono text-[9px] text-[#fb7185] uppercase tracking-wider">Ministra Gateway</p>
             </div>
           </div>
 
           <div className="flex items-center gap-1">
             <button
               onClick={onOpenSettings}
-              className="p-1.5 text-[#929895] hover:text-[#e8eae8] hover:bg-[#242726] rounded-sm transition-colors duration-150"
+              className="p-1.5 text-[#9a8e91] hover:text-[#eae5e6] hover:bg-[#252123] rounded-sm transition-colors duration-150"
               title="Hardware & Portal Configuration"
             >
               <SlidersHorizontal className="w-4 h-4" />
@@ -80,7 +80,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             {onMobileClose && (
               <button
                 onClick={onMobileClose}
-                className="p-1.5 text-[#929895] hover:text-[#e8eae8] md:hidden rounded-sm"
+                className="p-1.5 text-[#9a8e91] hover:text-[#eae5e6] md:hidden rounded-sm"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -89,29 +89,29 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         {/* Hardware Profile Module */}
-        <div className="p-3 border-b border-[#2b2e2d] bg-[#151716]">
+        <div className="p-3 border-b border-[#30292b] bg-[#161415]">
           <div
             onClick={onOpenSettings}
-            className="p-2 border border-[#2b2e2d] bg-[#1a1c1b] hover:border-[#3d4240] cursor-pointer transition-colors duration-150 rounded-sm"
+            className="p-2 border border-[#30292b] bg-[#1d1a1b] hover:border-[#453a3d] cursor-pointer transition-colors duration-150 rounded-sm"
           >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-[#e8eae8] truncate max-w-[130px]">
+              <span className="text-xs font-semibold text-[#eae5e6] truncate max-w-[130px]">
                 {activeProfile.name}
               </span>
-              <span className="inline-flex items-center gap-1 font-mono text-[9px] font-medium text-[#f59e0b]">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#f59e0b]"></span>
+              <span className="inline-flex items-center gap-1 font-mono text-[9px] font-medium text-[#fb7185]">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#be123c]"></span>
                 {activeProfile.isDemo ? 'SIMULATION' : 'ONLINE'}
               </span>
             </div>
 
-            <div className="mt-1 font-mono text-[10px] text-[#929895] flex items-center justify-between">
+            <div className="mt-1 font-mono text-[10px] text-[#9a8e91] flex items-center justify-between">
               <span>MAC: {activeProfile.macAddress}</span>
             </div>
           </div>
         </div>
 
         {/* Primary Navigation Views */}
-        <div className="p-2 border-b border-[#2b2e2d]">
+        <div className="p-2 border-b border-[#30292b]">
           <div className="space-y-0.5">
             <button
               onClick={() => {
@@ -121,8 +121,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
               }}
               className={`w-full flex items-center justify-between px-2.5 py-1.5 text-xs font-medium rounded-sm transition-colors duration-150 ${
                 viewFilter === 'all' && selectedGenreId === 'all'
-                  ? 'bg-[#f59e0b] text-[#1c1404] font-semibold'
-                  : 'text-[#c8cdc9] hover:bg-[#242726] hover:text-[#e8eae8]'
+                  ? 'bg-[#be123c] text-[#fff1f2] font-semibold'
+                  : 'text-[#d4cbcd] hover:bg-[#252123] hover:text-[#eae5e6]'
               }`}
             >
               <div className="flex items-center gap-2">
@@ -139,8 +139,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
               }}
               className={`w-full flex items-center justify-between px-2.5 py-1.5 text-xs font-medium rounded-sm transition-colors duration-150 ${
                 viewFilter === 'favorites'
-                  ? 'bg-[#f59e0b] text-[#1c1404] font-semibold'
-                  : 'text-[#c8cdc9] hover:bg-[#242726] hover:text-[#e8eae8]'
+                  ? 'bg-[#be123c] text-[#fff1f2] font-semibold'
+                  : 'text-[#d4cbcd] hover:bg-[#252123] hover:text-[#eae5e6]'
               }`}
             >
               <div className="flex items-center gap-2">
@@ -157,8 +157,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
               }}
               className={`w-full flex items-center justify-between px-2.5 py-1.5 text-xs font-medium rounded-sm transition-colors duration-150 ${
                 viewFilter === 'recent'
-                  ? 'bg-[#f59e0b] text-[#1c1404] font-semibold'
-                  : 'text-[#c8cdc9] hover:bg-[#242726] hover:text-[#e8eae8]'
+                  ? 'bg-[#be123c] text-[#fff1f2] font-semibold'
+                  : 'text-[#d4cbcd] hover:bg-[#252123] hover:text-[#eae5e6]'
               }`}
             >
               <div className="flex items-center gap-2">
@@ -171,7 +171,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         {/* Categories Header */}
-        <div className="px-3 pt-3 pb-1 flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-[#929895]">
+        <div className="px-3 pt-3 pb-1 flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-[#9a8e91]">
           <span>Index / Categories</span>
           <span>{genres.length}</span>
         </div>
@@ -190,8 +190,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 }}
                 className={`w-full flex items-center justify-between px-2.5 py-1.5 text-xs rounded-sm transition-colors duration-150 ${
                   isSelected
-                    ? 'bg-[#242726] text-[#f59e0b] border-l-2 border-[#f59e0b] font-medium'
-                    : 'text-[#929895] hover:bg-[#1e201f] hover:text-[#e8eae8]'
+                    ? 'bg-[#252123] text-[#fb7185] border-l-2 border-[#be123c] font-medium'
+                    : 'text-[#9a8e91] hover:bg-[#1f1c1d] hover:text-[#eae5e6]'
                 }`}
               >
                 <div className="flex items-center gap-2 truncate">
@@ -204,9 +204,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         {/* Swiss Telemetry Footer */}
-        <div className="p-3 border-t border-[#2b2e2d] font-mono text-[10px] text-[#929895] flex items-center justify-between">
+        <div className="p-3 border-t border-[#30292b] font-mono text-[10px] text-[#9a8e91] flex items-center justify-between">
           <span>STB: MAG250</span>
-          <span className="text-[#f59e0b]">STANDBY READY</span>
+          <span className="text-[#fb7185]">STANDBY READY</span>
         </div>
       </aside>
     </>

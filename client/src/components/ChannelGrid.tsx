@@ -24,8 +24,8 @@ export const ChannelGrid: React.FC<ChannelGridProps> = ({
 }) => {
   if (isLoading) {
     return (
-      <div className="flex-1 flex flex-col items-center justify-center p-12 font-mono text-xs text-[#929895]">
-        <div className="w-5 h-5 border-2 border-[#f59e0b] border-t-transparent animate-spin mb-3"></div>
+      <div className="flex-1 flex flex-col items-center justify-center p-12 font-mono text-xs text-[#9a8e91]">
+        <div className="w-5 h-5 border-2 border-[#be123c] border-t-transparent animate-spin mb-3"></div>
         <p className="tracking-wider uppercase text-[11px]">Syncing Stalker Directory</p>
       </div>
     );
@@ -33,12 +33,12 @@ export const ChannelGrid: React.FC<ChannelGridProps> = ({
 
   if (channels.length === 0) {
     return (
-      <div className="flex-1 flex flex-col items-center justify-center p-12 font-mono text-xs text-[#929895]">
-        <div className="p-3 bg-[#181a19] border border-[#2b2e2d] rounded-sm mb-2">
-          <SearchX className="w-5 h-5 text-[#616865]" />
+      <div className="flex-1 flex flex-col items-center justify-center p-12 font-mono text-xs text-[#9a8e91]">
+        <div className="p-3 bg-[#191718] border border-[#30292b] rounded-sm mb-2">
+          <SearchX className="w-5 h-5 text-[#685d60]" />
         </div>
-        <span className="font-semibold text-[#c8cdc9]">No Matching Channels in Index</span>
-        <p className="text-[10px] text-[#616865] mt-1 text-center max-w-xs">
+        <span className="font-semibold text-[#d4cbcd]">No Matching Channels in Index</span>
+        <p className="text-[10px] text-[#685d60] mt-1 text-center max-w-xs">
           Query returned 0 entries. Modify search filter or category.
         </p>
       </div>

@@ -46,13 +46,13 @@ export const Header: React.FC<HeaderProps> = ({
   }, []);
 
   return (
-    <header className="h-14 px-4 md:px-6 border-b border-[#2b2e2d] flex items-center justify-between gap-3 bg-[#151716] sticky top-0 z-20 shrink-0">
+    <header className="h-14 px-4 md:px-6 border-b border-[#30292b] flex items-center justify-between gap-3 bg-[#161415] sticky top-0 z-20 shrink-0">
       <div className="flex items-center gap-3">
         {/* Mobile Menu Hamburger */}
         {onToggleMobileMenu && (
           <button
             onClick={onToggleMobileMenu}
-            className="p-1.5 text-[#929895] hover:text-[#e8eae8] md:hidden rounded-sm border border-[#2b2e2d] bg-[#1a1c1b]"
+            className="p-1.5 text-[#9a8e91] hover:text-[#eae5e6] md:hidden rounded-sm border border-[#30292b] bg-[#1d1a1b]"
             title="Open Directory Menu"
           >
             <Menu className="w-4 h-4" />
@@ -61,23 +61,23 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Search Input */}
         <div className="relative w-48 sm:w-64 md:w-72">
-          <Search className="w-3.5 h-3.5 text-[#929895] absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-3.5 h-3.5 text-[#9a8e91] absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchQuery}
             onChange={e => onSearchChange(e.target.value)}
             placeholder="Filter index (/)..."
-            className="w-full bg-[#1a1c1b] text-xs font-mono text-[#e8eae8] placeholder-[#6b726f] rounded-sm pl-8 pr-7 py-1.5 border border-[#2b2e2d] focus:border-[#f59e0b] focus:outline-none transition-colors duration-150"
+            className="w-full bg-[#1d1a1b] text-xs font-mono text-[#eae5e6] placeholder-[#73686a] rounded-sm pl-8 pr-7 py-1.5 border border-[#30292b] focus:border-[#be123c] focus:outline-none transition-colors duration-150"
           />
           {searchQuery ? (
             <button
               onClick={() => onSearchChange('')}
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-[#929895] hover:text-[#e8eae8]"
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-[#9a8e91] hover:text-[#eae5e6]"
             >
               <X className="w-3.5 h-3.5" />
             </button>
           ) : (
-            <span className="hidden sm:inline absolute right-2 top-1/2 -translate-y-1/2 text-[9px] font-mono px-1 py-0.2 bg-[#242726] text-[#929895] border border-[#2b2e2d] rounded-sm">
+            <span className="hidden sm:inline absolute right-2 top-1/2 -translate-y-1/2 text-[9px] font-mono px-1 py-0.2 bg-[#252123] text-[#9a8e91] border border-[#30292b] rounded-sm">
               /
             </span>
           )}
@@ -94,8 +94,8 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => onSelectGenre(genre.id)}
               className={`px-2.5 py-1 text-xs font-medium rounded-sm border transition-colors duration-150 ${
                 isSelected
-                  ? 'bg-[#f59e0b] text-[#1c1404] border-[#f59e0b] font-semibold'
-                  : 'bg-[#1a1c1b] text-[#929895] border-[#2b2e2d] hover:text-[#e8eae8] hover:border-[#3d4240]'
+                  ? 'bg-[#be123c] text-[#fff1f2] border-[#be123c] font-semibold'
+                  : 'bg-[#1d1a1b] text-[#9a8e91] border-[#30292b] hover:text-[#eae5e6] hover:border-[#453a3d]'
               }`}
             >
               {genre.title}
@@ -107,11 +107,11 @@ export const Header: React.FC<HeaderProps> = ({
       {/* Right Controls */}
       <div className="flex items-center gap-2 sm:gap-3">
         {/* View Mode Toggle */}
-        <div className="hidden sm:flex items-center border border-[#2b2e2d] bg-[#1a1c1b] rounded-sm p-0.5">
+        <div className="hidden sm:flex items-center border border-[#30292b] bg-[#1d1a1b] rounded-sm p-0.5">
           <button
             onClick={() => onViewModeChange('grid')}
             className={`p-1 rounded-sm transition-colors duration-150 ${
-              viewMode === 'grid' ? 'bg-[#292d2b] text-[#f59e0b]' : 'text-[#929895] hover:text-[#e8eae8]'
+              viewMode === 'grid' ? 'bg-[#2d2427] text-[#fb7185]' : 'text-[#9a8e91] hover:text-[#eae5e6]'
             }`}
             title="Grid Index"
           >
@@ -120,7 +120,7 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             onClick={() => onViewModeChange('list')}
             className={`p-1 rounded-sm transition-colors duration-150 ${
-              viewMode === 'list' ? 'bg-[#292d2b] text-[#f59e0b]' : 'text-[#929895] hover:text-[#e8eae8]'
+              viewMode === 'list' ? 'bg-[#2d2427] text-[#fb7185]' : 'text-[#9a8e91] hover:text-[#eae5e6]'
             }`}
             title="List Index"
           >
@@ -131,15 +131,15 @@ export const Header: React.FC<HeaderProps> = ({
         {/* Portal Setup */}
         <button
           onClick={onOpenSettings}
-          className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-mono text-[#c8cdc9] bg-[#1a1c1b] border border-[#2b2e2d] hover:border-[#f59e0b] rounded-sm transition-colors duration-150"
+          className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-mono text-[#d4cbcd] bg-[#1d1a1b] border border-[#30292b] hover:border-[#be123c] rounded-sm transition-colors duration-150"
         >
-          <SlidersHorizontal className="w-3 h-3 text-[#f59e0b]" />
+          <SlidersHorizontal className="w-3 h-3 text-[#be123c]" />
           <span className="hidden sm:inline">Portal</span>
         </button>
 
         {/* Master Clock */}
-        <div className="hidden md:flex items-center font-mono text-xs text-[#929895] px-2 py-1 bg-[#1a1c1b] border border-[#2b2e2d] rounded-sm tabular-nums">
-          <span className="text-[#f59e0b] mr-1.5">●</span>
+        <div className="hidden md:flex items-center font-mono text-xs text-[#9a8e91] px-2 py-1 bg-[#1d1a1b] border border-[#30292b] rounded-sm tabular-nums">
+          <span className="text-[#be123c] mr-1.5">●</span>
           {time}
         </div>
       </div>
