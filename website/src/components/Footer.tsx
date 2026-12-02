@@ -1,4 +1,5 @@
 import { SITE } from '../config/site';
+import { GUIDES } from '../data/guides';
 import { StbxLogo } from './StbxLogo';
 
 interface FooterProps {
@@ -64,7 +65,26 @@ export function Footer({ onNavigate }: FooterProps) {
           </div>
         </div>
 
-        <div className="mt-8 flex flex-col justify-between gap-3 border-t border-white/[0.06] pt-6 text-xs text-white/40 sm:flex-row sm:items-center">
+        {/* Guide Links for Search Discovery */}
+        <div className="mt-8 border-t border-white/[0.06] pt-6">
+          <div className="mb-2.5 text-[11px] font-semibold uppercase tracking-wider text-white/30">
+            Guides
+          </div>
+          <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-[#86868b]">
+            {GUIDES.map((g) => (
+              <button
+                key={g.slug}
+                type="button"
+                onClick={() => onNavigate(`/docs/${g.slug}`)}
+                className="transition-colors hover:text-[#f5f5f7]"
+              >
+                {g.shortTitle}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-6 flex flex-col justify-between gap-3 border-t border-white/[0.06] pt-6 text-xs text-white/40 sm:flex-row sm:items-center">
           <p>
             STBX is strictly a client-side media player. It does not host, provide, index, or sell
             any streams, channels, or subscriptions.{' '}

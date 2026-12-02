@@ -7,10 +7,13 @@ import { HeroSection } from './components/HeroSection';
 import { LegalPage } from './components/LegalPage';
 import { Navbar } from './components/Navbar';
 import { SupportSection } from './components/SupportSection';
+import { getHomeJsonLd, useSeo } from './utils/seo';
 
 function normalizePath(pathname: string): string {
-  if (pathname === '/docs' || pathname === '/docs/') return '/docs';
-  if (pathname === '/legal' || pathname === '/legal/') return '/legal';
+  const trimmed = pathname.replace(/\/+$/, '');
+  if (!trimmed || trimmed === '') return '/';
+  if (trimmed === '/docs' || trimmed.startsWith('/docs/')) return trimmed;
+  if (trimmed === '/legal') return '/legal';
   return '/';
 }
 
@@ -36,13 +39,39 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const isHome = currentPath === '/';
+  const isLegal = currentPath === '/legal';
+  const isDocs = currentPath === '/docs' || currentPath.startsWith('/docs/');
+  const guideSlug = currentPath.startsWith('/docs/')
+    ? currentPath.slice('/docs/'.length)
+    : undefined;
+
+  useSeo(
+    isLegal
+      ? {
+          title: 'Legal Disclaimer & Terms of Use | STBX',
+          description:
+            'STBX legal disclaimer, neutral media player terms of use, DMCA policy, and limitation of liability.',
+          path: '/legal',
+          enabled: true,
+        }
+      : {
+          title: 'STBX - Free Stalker & Ministra IPTV Player for macOS, Windows & Linux',
+          description:
+            'STBX is a free, open-source Stalker and Ministra IPTV media player for macOS, Windows, and Linux with 4K UHD playback, EPG, subtitles, and AirPlay.',
+          path: '/',
+          jsonLd: getHomeJsonLd(),
+          enabled: isHome,
+        }
+  );
+
   return (
     <div className="flex min-h-screen flex-col bg-[#0d0c0e] text-[#f5f5f7]">
-      <Navbar currentPath={currentPath} onNavigate={navigate} />
+      <Navbar currentPath={isDocs ? '/docs' : currentPath} onNavigate={navigate} />
       <main className="flex-1">
-        {currentPath === '/docs' && <DocsPage onNavigate={navigate} />}
-        {currentPath === '/legal' && <LegalPage onNavigate={navigate} />}
-        {currentPath === '/' && (
+        {isDocs && <DocsPage onNavigate={navigate} guideSlug={guideSlug} />}
+        {isLegal && <LegalPage onNavigate={navigate} />}
+        {isHome && (
           <>
             <HeroSection />
             <FeaturesGrid />

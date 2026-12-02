@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://stbx.vercel.app/sitemap.xml
