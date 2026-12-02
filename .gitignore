@@ -2,4 +2,18 @@ node_modules
 dist
 .DS_Store
 *.log
+*.tsbuildinfo
 .env
+
+# Build outputs
+client/src-tauri/target
+client/src-tauri/gen
+
+# Local tooling
+.agent
+.agents
+.claude
+.codex
+.cursor
+.gemini
+.impeccable

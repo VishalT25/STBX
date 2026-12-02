@@ -4,12 +4,16 @@ interface ShortcutHandlers {
   onTogglePlay?: () => void;
   onNextChannel?: () => void;
   onPrevChannel?: () => void;
+  onRecallChannel?: () => void;
   onToggleFullscreen?: () => void;
   onToggleMute?: () => void;
   onToggleQuickDrawer?: () => void;
   onToggleEPG?: () => void;
   onToggleStats?: () => void;
   onSearchFocus?: () => void;
+  onToggleShortcutsHUD?: () => void;
+  onToggleSubtitles?: () => void;
+  onToggleSleepTimer?: () => void;
 }
 
 export function useKeyboardShortcuts(handlers: ShortcutHandlers, enabled: boolean = true) {
@@ -22,6 +26,7 @@ export function useKeyboardShortcuts(handlers: ShortcutHandlers, enabled: boolea
       if (
         target.tagName === 'INPUT' ||
         target.tagName === 'TEXTAREA' ||
+        target.tagName === 'SELECT' ||
         target.isContentEditable
       ) {
         if (e.key === 'Escape') {
@@ -31,17 +36,27 @@ export function useKeyboardShortcuts(handlers: ShortcutHandlers, enabled: boolea
       }
 
       switch (e.key) {
+        case 'Tab':
+          e.preventDefault();
+          handlers.onRecallChannel?.();
+          break;
+        case '?':
+          e.preventDefault();
+          handlers.onToggleShortcutsHUD?.();
+          break;
         case ' ':
           e.preventDefault();
           handlers.onTogglePlay?.();
           break;
         case 'ArrowUp':
-          e.preventDefault();
-          handlers.onPrevChannel?.();
-          break;
-        case 'ArrowDown':
+        case ']':
           e.preventDefault();
           handlers.onNextChannel?.();
+          break;
+        case 'ArrowDown':
+        case '[':
+          e.preventDefault();
+          handlers.onPrevChannel?.();
           break;
         case 'f':
         case 'F':
@@ -53,9 +68,13 @@ export function useKeyboardShortcuts(handlers: ShortcutHandlers, enabled: boolea
           e.preventDefault();
           handlers.onToggleMute?.();
           break;
+        case 'c':
+        case 'C':
+          e.preventDefault();
+          handlers.onToggleSubtitles?.();
+          break;
         case 'q':
         case 'Q':
-        case 'ArrowLeft':
           e.preventDefault();
           handlers.onToggleQuickDrawer?.();
           break;
@@ -67,7 +86,7 @@ export function useKeyboardShortcuts(handlers: ShortcutHandlers, enabled: boolea
         case 's':
         case 'S':
           e.preventDefault();
-          handlers.onToggleStats?.();
+          handlers.onToggleSleepTimer?.();
           break;
         case '/':
           e.preventDefault();

@@ -1,15 +1,33 @@
 <!doctype html>
-<html lang="en" data-theme="maroonwine">
+<html lang="en" data-font="bricolage-hanken" style="background-color: #070609; color: #f5f5f7;">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23be123c'><path d='M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-12a2 2 0 0 1-2-2v-10zm2 0v10h12v-10h-12zm-2 14h16v2h-16v-2z'/></svg>" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <title>Aura — Stalker Media Player</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <title>STBX</title>
+    <!-- Google Fonts: Bricolage Grotesque (Headings), Hanken Grotesk (Body & Interface), Geist & Geist Mono, Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Hanken+Grotesk:ital,wght@0,300..900;1,300..900&family=Geist:wght@300..800&family=Geist+Mono:wght@300..800&family=Inter:wght@300..800&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function() {
+        try {
+          var fontPairing = localStorage.getItem('stbx_font_pairing') || 'bricolage-hanken';
+          document.documentElement.setAttribute('data-font', fontPairing);
+          var bgTone = localStorage.getItem('stbx_theme_bg') || 'obsidian';
+          document.documentElement.setAttribute('data-bg', bgTone);
+          var themeColor = localStorage.getItem('stbx_theme_color');
+          if (themeColor) {
+            document.documentElement.style.setProperty('--theme-accent', themeColor);
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
-  <body class="bg-[#141314] text-[#eae5e6] antialiased overflow-hidden selection:bg-[#be123c]/25 selection:text-[#fda4af]">
+  <body style="background-color: #070609; margin: 0; color: #f5f5f7;" class="bg-[#070609] text-[#f5f5f7] antialiased overflow-hidden selection:bg-[var(--theme-accent,#e11d48)]/30 selection:text-white">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

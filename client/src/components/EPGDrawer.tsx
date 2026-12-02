@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { StalkerChannel, StalkerEPGProgram } from '../types';
-import { Calendar, Clock, X, Monitor } from 'lucide-react';
+import { Calendar, Clock, X, Tv } from 'lucide-react';
 
 interface EPGDrawerProps {
   isOpen: boolean;
@@ -15,37 +15,55 @@ export const EPGDrawer: React.FC<EPGDrawerProps> = ({
   channel,
   epg
 }) => {
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen || !channel) return null;
 
   return (
-    <div className="absolute inset-y-0 right-0 z-50 w-80 bg-[#191718] border-l border-[#30292b] shadow-xl flex flex-col font-mono text-xs">
-      <div className="p-3 border-b border-[#30292b] flex items-center justify-between bg-[#161415]">
-        <div className="flex items-center gap-2 text-[#eae5e6] font-bold">
-          <Calendar className="w-3.5 h-3.5 text-[#fb7185]" />
-          <span>EPG Schedule Guide</span>
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Program guide for ${channel.name}`}
+      className="absolute inset-y-0 right-0 z-50 w-80 bg-[#161518]/95 backdrop-blur-3xl border-l border-white/[0.10] shadow-[0_24px_80px_rgba(0,0,0,0.8)] flex flex-col"
+    >
+      <div className="p-4 border-b border-white/[0.08] flex items-center justify-between">
+        <div className="flex items-center gap-2 text-white font-semibold text-xs">
+          <Calendar className="w-4 h-4 text-[var(--theme-accent)]" />
+          <span>Program Guide</span>
         </div>
-        <button onClick={onClose} className="text-[#9a8e91] hover:text-[#eae5e6]">
-          <X className="w-4 h-4" />
+        <button
+          onClick={onClose}
+          aria-label="Close program guide"
+          className="p-1 rounded-full text-white/50 hover:text-white hover:bg-white/[0.08] transition-colors"
+        >
+          <X className="w-3.5 h-3.5" />
         </button>
       </div>
 
-      <div className="p-3 bg-[#161415] border-b border-[#30292b] flex items-center gap-2.5">
-        <div className="p-2 bg-[#1d1a1b] border border-[#30292b] rounded-sm">
-          <Monitor className="w-4 h-4 text-[#fb7185]" />
+      <div className="p-4 border-b border-white/[0.08] flex items-center gap-3">
+        <div className="w-10 h-10 rounded-xl bg-white/[0.06] border border-white/[0.10] flex items-center justify-center text-[var(--theme-accent)]">
+          <Tv className="w-5 h-5" />
         </div>
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
-            <span className="font-bold text-[#fb7185]">CH {channel.number}</span>
-            <span className="font-display font-medium text-xs text-[#eae5e6] truncate">{channel.name}</span>
+            <span className="text-xs font-bold text-[var(--theme-accent)]">CH {channel.number}</span>
+            <span className="font-semibold text-xs text-white truncate">{channel.name}</span>
           </div>
-          <p className="text-[10px] text-[#9a8e91] mt-0.5 truncate">{channel.genre_title || 'Live Feed'}</p>
+          <p className="text-[11px] text-white/60 mt-0.5 truncate">{channel.genre_title || 'Live Feed'}</p>
         </div>
       </div>
 
       <div className="flex-1 overflow-y-auto p-3 space-y-2">
         {epg.length === 0 ? (
-          <div className="text-center py-8 text-[#685d60] text-[11px]">
-            No schedule guide published for this channel.
+          <div className="text-center py-12 text-white/60 text-xs">
+            No schedule guide published for this feed.
           </div>
         ) : (
           epg.map((item, index) => {
@@ -53,30 +71,34 @@ export const EPGDrawer: React.FC<EPGDrawerProps> = ({
             return (
               <div
                 key={item.id}
-                className={`p-2.5 border rounded-sm transition-colors duration-150 ${
-                  isNowPlaying ? 'bg-[#26161b] border-[#be123c]' : 'bg-[#161415] border-[#292426]'
+                className={`p-3.5 border rounded-2xl transition-all ${
+                  isNowPlaying
+                    ? 'bg-white/[0.10] border-[var(--theme-accent)]/40 shadow-sm'
+                    : 'bg-white/[0.03] border-white/[0.06]'
                 }`}
               >
-                <div className="flex items-center justify-between text-[10px] text-[#9a8e91] mb-1">
-                  <span className="flex items-center gap-1 tabular-nums">
-                    <Clock className="w-3 h-3 text-[#fb7185]" />
-                    {item.time} - {item.time_to}
+                <div className="flex items-center justify-between text-[11px] text-white/60 mb-1">
+                  <span className="flex items-center gap-1.5 tabular-nums">
+                    <Clock className="w-3 h-3 text-[var(--theme-accent)]" />
+                    {item.time} – {item.time_to}
                   </span>
                   {isNowPlaying && (
-                    <span className="px-1 py-0.2 bg-[#be123c] text-[#fff1f2] font-bold text-[8px] rounded-sm">
-                      CURRENT
+                    <span className="px-2 py-0.5 bg-[var(--theme-accent)] text-white font-bold text-[9px] rounded-full">
+                      Now
                     </span>
                   )}
                 </div>
 
-                <h5 className="font-display font-medium text-xs text-[#eae5e6]">{item.name}</h5>
-                <p className="text-[11px] text-[#9a8e91] mt-1 leading-normal font-sans">{item.descr}</p>
+                <h5 className="font-semibold text-xs text-white">{item.name}</h5>
+                {item.descr && (
+                  <p className="text-[11px] text-white/60 mt-1 leading-relaxed">{item.descr}</p>
+                )}
 
                 {isNowPlaying && (
-                  <div className="mt-2 w-full bg-[#292426] h-1 rounded-none overflow-hidden">
+                  <div className="mt-2.5 w-full bg-white/10 h-1 rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-[#be123c]"
-                      style={{ width: `${item.progress || 42}%` }}
+                      className="h-full bg-[var(--theme-accent)] rounded-full"
+                      style={{ width: `${item.progress || 45}%` }}
                     />
                   </div>
                 )}

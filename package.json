@@ -1,13 +1,16 @@
 {
-  "name": "aura-iptv",
+  "name": "stbx",
   "version": "1.0.0",
+  "description": "STBX - High-Performance IPTV Media Player",
   "private": true,
   "scripts": {
     "dev": "concurrently -k -p \"[{name}]\" -n \"SERVER,CLIENT\" -c \"cyan,magenta\" \"npm run dev:server\" \"npm run dev:client\"",
     "dev:client": "npm --prefix client run dev",
     "dev:server": "npm --prefix server run dev",
     "build": "npm --prefix client run build && npm --prefix server run build",
-    "install:all": "npm install && npm --prefix server install && npm --prefix client install"
+    "install:all": "npm install && npm --prefix server install && npm --prefix client install",
+    "tauri:dev": "concurrently -k -p \"[{name}]\" -n \"SERVER,TAURI\" -c \"cyan,magenta\" \"npm run dev:server\" \"npm --prefix client run tauri:dev\"",
+    "tauri:build": "npm --prefix client run tauri:build"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"

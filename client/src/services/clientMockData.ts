@@ -1,4 +1,4 @@
-import { StalkerChannel, StalkerGenre, StalkerEPGProgram } from '../types';
+import { StalkerChannel, StalkerGenre, StalkerEPGProgram, StalkerSeries } from '../types';
 
 export const CLIENT_MOCK_GENRES: StalkerGenre[] = [
   { id: 'all', title: 'All Channels', alias: 'all' },
@@ -74,7 +74,7 @@ export const CLIENT_MOCK_CHANNELS: StalkerChannel[] = [
   },
   {
     id: 'ch-301',
-    name: 'CineAura Premier Cinema',
+    name: 'STBX Premier Showcase',
     number: 301,
     tv_genre_id: '3',
     genre_title: 'Cinema & Blockbusters',
@@ -119,7 +119,7 @@ export const CLIENT_MOCK_CHANNELS: StalkerChannel[] = [
   },
   {
     id: 'ch-701',
-    name: 'Aura 4K HDR Showcase',
+    name: 'STBX 4K HDR Showcase',
     number: 701,
     tv_genre_id: '7',
     genre_title: 'Ultra HD 4K & Showcase',
@@ -154,7 +154,7 @@ export function getClientMockEPG(channelId: string): StalkerEPGProgram[] {
       time_to: formatTime(p1End),
       duration: 3600,
       name: ch.cur_playing || 'Live Transmission Feed',
-      descr: ch.cur_playing_desc || 'High-definition live transmission through Aura IPTV.',
+      descr: ch.cur_playing_desc || 'High-definition live transmission through STBX IPTV.',
       progress: 42
     },
     {
@@ -169,3 +169,150 @@ export function getClientMockEPG(channelId: string): StalkerEPGProgram[] {
     }
   ];
 }
+
+export const CLIENT_MOCK_MOVIES: StalkerChannel[] = [
+  {
+    id: 'vod-1',
+    name: 'Sintel: The Dragon Quest (4K)',
+    number: 1,
+    tv_genre_id: 'action',
+    genre_title: 'Action & Fantasy',
+    logo: 'https://images.unsplash.com/photo-1534447677768-be436bb09401?w=500&auto=format&fit=crop&q=80',
+    cmd: 'https://bitdash-a.akamaihd.net/content/sintel/hls/playlist.m3u8',
+    stream_url: 'https://bitdash-a.akamaihd.net/content/sintel/hls/playlist.m3u8',
+    cur_playing: '2024 • Fantasy, Action, Adventure',
+    cur_playing_desc: 'A lonely warrior searches the realm for her pet dragon, facing mystical beasts and forgotten fortresses.',
+    hd: true
+  },
+  {
+    id: 'vod-2',
+    name: 'Tears of Steel: Cyber Resistance',
+    number: 2,
+    tv_genre_id: 'scifi',
+    genre_title: 'Sci-Fi & Cyberpunk',
+    logo: 'https://images.unsplash.com/photo-1578632767115-351597cf2477?w=500&auto=format&fit=crop&q=80',
+    cmd: 'https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8',
+    stream_url: 'https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8',
+    cur_playing: '2023 • Sci-Fi, Dystopian',
+    cur_playing_desc: 'In a dystopian future, a group of scientists and soldiers attempt to salvage a fragmented humanity from autonomous machines.',
+    hd: true
+  },
+  {
+    id: 'vod-3',
+    name: 'Big Buck Bunny: Forest Uprising',
+    number: 3,
+    tv_genre_id: 'animation',
+    genre_title: 'Animation & Family',
+    logo: 'https://images.unsplash.com/photo-1535905557558-afc4877a26fc?w=500&auto=format&fit=crop&q=80',
+    cmd: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8',
+    stream_url: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8',
+    cur_playing: '2022 • Animation, Comedy',
+    cur_playing_desc: 'A large, lovable rabbit defends his meadow friends against three bullying woodland creatures with ingenious contraptions.',
+    hd: true
+  }
+];
+
+export const CLIENT_MOCK_SERIES_CATEGORIES: StalkerGenre[] = [
+  { id: 'all', title: 'All TV Shows', alias: 'all' },
+  { id: 'scifi', title: 'Sci-Fi & Cyberpunk', alias: 'scifi' },
+  { id: 'drama', title: 'Crime & Drama', alias: 'drama' },
+  { id: 'doc', title: 'Docuseries & Nature', alias: 'doc' }
+];
+
+export const CLIENT_MOCK_SERIES: StalkerSeries[] = [
+  {
+    id: 'ser-1',
+    name: 'Cosmic Horizons',
+    category_id: 'scifi',
+    cover: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=600&auto=format&fit=crop&q=80',
+    plot: 'A deep-space expedition intercepts an incomprehensible signal radiating from the outer edge of the Kuiper belt, triggering a journey through uncharted wormholes.',
+    year: '2024',
+    rating: '8.9',
+    seasons: [
+      {
+        seasonNumber: 1,
+        name: 'Season 1',
+        episodes: [
+          {
+            id: 'ser-1-s1-e1',
+            seriesId: 'ser-1',
+            seasonNumber: 1,
+            episodeNumber: 1,
+            name: 'The First Anomaly',
+            cmd: 'https://bitdash-a.akamaihd.net/content/sintel/hls/playlist.m3u8',
+            duration: 3240,
+            description: 'Long-range sensors at Lunar Outpost Delta detect an impossible energy fluctuation.',
+            screenshot: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=400&auto=format&fit=crop&q=80'
+          },
+          {
+            id: 'ser-1-s1-e2',
+            seriesId: 'ser-1',
+            seasonNumber: 1,
+            episodeNumber: 2,
+            name: 'Into the Void',
+            cmd: 'https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8',
+            duration: 2980,
+            description: 'The crew enters the boundary threshold where standard physics begin to warp.',
+            screenshot: 'https://images.unsplash.com/photo-1506703719100-a0f3a48c0f86?w=400&auto=format&fit=crop&q=80'
+          }
+        ]
+      },
+      {
+        seasonNumber: 2,
+        name: 'Season 2',
+        episodes: [
+          {
+            id: 'ser-1-s2-e1',
+            seriesId: 'ser-1',
+            seasonNumber: 2,
+            episodeNumber: 1,
+            name: 'Echoes of Humanity',
+            cmd: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8',
+            duration: 3120,
+            description: 'Emerging on the other side, an unexpected transmission from Earth arrives—dated fifty years in the future.',
+            screenshot: 'https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?w=400&auto=format&fit=crop&q=80'
+          }
+        ]
+      }
+    ]
+  },
+  {
+    id: 'ser-2',
+    name: 'Neon Metropolis',
+    category_id: 'drama',
+    cover: 'https://images.unsplash.com/photo-1509198397868-475647b2a1e5?w=600&auto=format&fit=crop&q=80',
+    plot: 'In a sprawling megalopolis controlled by corporate conglomerates, a rogue digital detective investigates synthetic consciousness murders.',
+    year: '2023',
+    rating: '8.7',
+    seasons: [
+      {
+        seasonNumber: 1,
+        name: 'Season 1',
+        episodes: [
+          {
+            id: 'ser-2-s1-e1',
+            seriesId: 'ser-2',
+            seasonNumber: 1,
+            episodeNumber: 1,
+            name: 'Silicon Shadows',
+            cmd: 'https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8',
+            duration: 3400,
+            description: 'Detective Vance takes an off-the-books case involving an elite android found deactivated in Sector 4.',
+            screenshot: 'https://images.unsplash.com/photo-1509198397868-475647b2a1e5?w=400&auto=format&fit=crop&q=80'
+          },
+          {
+            id: 'ser-2-s1-e2',
+            seriesId: 'ser-2',
+            seasonNumber: 1,
+            episodeNumber: 2,
+            name: 'Neural Breach',
+            cmd: 'https://bitdash-a.akamaihd.net/content/sintel/hls/playlist.m3u8',
+            duration: 3100,
+            description: 'A black-market memory extraction uncovers a conspiracy that reaches the highest boardroom towers.',
+            screenshot: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=400&auto=format&fit=crop&q=80'
+          }
+        ]
+      }
+    ]
+  }
+];

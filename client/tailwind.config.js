@@ -9,9 +9,42 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Instrument Sans', 'sans-serif'],
-        display: ['Space Grotesk', 'sans-serif'],
-        mono: ['IBM Plex Mono', 'monospace'],
+        sans: [
+          'var(--font-body)',
+          'Hanken Grotesk',
+          '-apple-system',
+          'BlinkMacSystemFont',
+          '"SF Pro Text"',
+          'system-ui',
+          'sans-serif'
+        ],
+        display: [
+          'var(--font-heading)',
+          'Bricolage Grotesque',
+          '-apple-system',
+          'BlinkMacSystemFont',
+          '"SF Pro Display"',
+          'system-ui',
+          'sans-serif'
+        ],
+        heading: [
+          'var(--font-heading)',
+          'Bricolage Grotesque',
+          '-apple-system',
+          'BlinkMacSystemFont',
+          '"SF Pro Display"',
+          'sans-serif'
+        ],
+        mono: [
+          'Geist Mono',
+          'ui-monospace',
+          'SFMono-Regular',
+          '"SF Mono"',
+          'Menlo',
+          'Monaco',
+          'Consolas',
+          'monospace'
+        ],
       },
       colors: {
         maroon: {

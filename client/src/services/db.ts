@@ -15,13 +15,13 @@ export interface HistoryItem {
   channel: StalkerChannel;
 }
 
-export class AuraDatabase extends Dexie {
+export class StbxDatabase extends Dexie {
   profiles!: Table<PortalProfile, string>;
   favorites!: Table<FavoriteItem, number>;
   history!: Table<HistoryItem, number>;
 
   constructor() {
-    super('AuraIPTV_DB');
+    super('StbxIPTV_DB');
     this.version(1).stores({
       profiles: 'id, name, isActive',
       favorites: '++id, [profileId+channelId], profileId, channelId',
@@ -30,12 +30,12 @@ export class AuraDatabase extends Dexie {
   }
 }
 
-export const db = new AuraDatabase();
+export const db = new StbxDatabase();
 
 export const DEFAULT_DEMO_PROFILE: PortalProfile = {
   id: 'demo-profile',
-  name: 'Aura Cloud Showcase',
-  portalUrl: 'http://demo.aura-iptv.internal:8080/c/',
+  name: 'STBX Cloud Showcase',
+  portalUrl: 'http://demo.stbx-iptv.internal:8080/c/',
   macAddress: '00:1A:79:B8:3F:12',
   isDemo: true,
   isActive: true,

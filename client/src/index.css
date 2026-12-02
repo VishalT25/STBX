@@ -2,46 +2,173 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --theme-accent: #e11d48;
+  --theme-accent-hover: color-mix(in srgb, var(--theme-accent) 85%, white);
+  --theme-accent-active: color-mix(in srgb, var(--theme-accent) 75%, black);
+  --theme-accent-subtle: color-mix(in srgb, var(--theme-accent) 15%, transparent);
+  --theme-accent-subtle-20: color-mix(in srgb, var(--theme-accent) 20%, transparent);
+  --theme-accent-subtle-30: color-mix(in srgb, var(--theme-accent) 30%, transparent);
+  --theme-accent-glow: color-mix(in srgb, var(--theme-accent) 35%, transparent);
+
+  /* Default Typography: Bricolage Grotesque for Headings, Hanken Grotesk for Interface */
+  --font-heading: 'Bricolage Grotesque', -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif;
+  --font-body: 'Hanken Grotesk', -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+
+  /* Theme Canvas Darkness Tones */
+  --canvas-bg: #0d0c0e;
+  --surface-bg: #141316;
+  --surface-card: #18171b;
+  --surface-card-hover: #201f24;
+}
+
+/* Hot-Swappable Typography Pairings */
+[data-font="bricolage-hanken"] {
+  --font-heading: 'Bricolage Grotesque', -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif;
+  --font-body: 'Hanken Grotesk', -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+}
+
+[data-font="geist"] {
+  --font-heading: 'Geist', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-body: 'Geist', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+[data-font="system"] {
+  --font-heading: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", sans-serif;
+  --font-body: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+}
+
+[data-font="inter"] {
+  --font-heading: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+[data-bg="oled"] {
+  --canvas-bg: #000000;
+  --surface-bg: #080808;
+  --surface-card: #101010;
+  --surface-card-hover: #161616;
+}
+
+[data-bg="charcoal"] {
+  --canvas-bg: #141215;
+  --surface-bg: #1a181c;
+  --surface-card: #201e23;
+  --surface-card-hover: #28262b;
+}
+
+/* Intentional Reduced Motion Alternative (WCAG AA 2.3.3) */
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.001s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.15s !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+:focus-visible {
+  outline: 2px solid var(--theme-accent);
+  outline-offset: 2px;
+}
+
 @layer base {
   * {
     box-sizing: border-box;
-  }
-
-  body {
-    background-color: #141314;
-    color: #eae5e6;
-    font-family: 'Instrument Sans', sans-serif;
-    user-select: none;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
-  /* Crisp Swiss typography */
-  h1, h2, h3, h4 {
-    font-family: 'Space Grotesk', sans-serif;
-    letter-spacing: -0.02em;
+  body {
+    background-color: var(--canvas-bg, #0d0c0e);
+    color: #f5f5f7;
+    font-family: var(--font-body);
+    user-select: none;
+    overflow: hidden;
   }
 
-  /* Subtle Maroon Wine scrollbar */
+  /* Headings use the designated heading font */
+  h1, h2, h3, h4, h5, h6, .font-heading, .font-display {
+    font-family: var(--font-heading);
+    letter-spacing: -0.025em;
+  }
+
+  /* Font Mono for Time/Numbers */
+  .font-mono, kbd, code {
+    font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, monospace;
+    font-feature-settings: "tnum" 1;
+  }
+
+  /* macOS Sonoma Floating Auto-hide Scrollbars */
   ::-webkit-scrollbar {
-    width: 4px;
-    height: 4px;
+    width: 6px;
+    height: 6px;
   }
 
   ::-webkit-scrollbar-track {
-    background: #191718;
+    background: transparent;
   }
 
   ::-webkit-scrollbar-thumb {
-    background: #30292b;
-    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.16);
+    border-radius: 9999px;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: #be123c;
+    background: rgba(255, 255, 255, 0.32);
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--theme-accent, #e11d48) 40%, transparent);
+    color: #ffffff;
+  }
+
+  input, textarea {
+    caret-color: var(--theme-accent, #e11d48);
+  }
+
+  /* Apple-Grade Media Sliders (macOS / Safari / WKWebView) */
+  input[type='range'] {
+    -webkit-appearance: none;
+    appearance: none;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  input[type='range']::-webkit-slider-runnable-track {
+    height: 3px;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.22);
+    transition: background 0.15s ease, height 0.15s ease;
+  }
+
+  input[type='range']:hover::-webkit-slider-runnable-track {
+    background: rgba(255, 255, 255, 0.35);
+  }
+
+  input[type='range']::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+    margin-top: -3px;
+    transition: transform 0.1s ease, background 0.1s ease;
+  }
+
+  input[type='range']:hover::-webkit-slider-thumb {
+    transform: scale(1.25);
+  }
+
+  input[type='range']:active::-webkit-slider-thumb {
+    transform: scale(1.4);
+    background: #ffffff;
   }
 }
 
+/* Apple Native Media Helpers */
 .video-fit-16-9 {
   aspect-ratio: 16 / 9;
   object-fit: contain;
@@ -62,4 +189,18 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+/* Apple TV / macOS Subtitles & Closed Captions */
+::cue {
+  background-color: rgba(18, 17, 20, 0.82) !important;
+  color: #ffffff !important;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', sans-serif !important;
+  font-weight: 500 !important;
+  font-size: 1.125rem !important;
+  line-height: 1.4 !important;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9) !important;
+  border-radius: 8px !important;
+  padding: 4px 10px !important;
+  letter-spacing: -0.01em !important;
 }

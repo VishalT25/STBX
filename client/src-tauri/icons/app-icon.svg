@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="stbx-bg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#f43f5e" />
+      <stop offset="45%" stop-color="#e11d48" />
+      <stop offset="100%" stop-color="#be123c" />
+    </linearGradient>
+    <filter id="stbx-shadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="18" stdDeviation="24" flood-color="#000000" flood-opacity="0.38" />
+    </filter>
+  </defs>
+
+  <!-- macOS Squircle Badge -->
+  <rect
+    x="100"
+    y="100"
+    width="824"
+    height="824"
+    rx="185"
+    ry="185"
+    fill="url(#stbx-bg)"
+    stroke="rgba(255,255,255,0.22)"
+    stroke-width="4"
+    filter="url(#stbx-shadow)"
+  />
+
+  <!-- Centered STBX TV Silhouette (60% scale of 824 = 494.4 -> 20.6x of 24x24 viewBox) -->
+  <g transform="translate(264.8, 264.8) scale(20.6)">
+    <path
+      fill="#ffffff"
+      fill-rule="evenodd"
+      clip-rule="evenodd"
+      d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-12a2 2 0 0 1-2-2v-10zm2 0v10h12v-10h-12zm-2 14h16v2h-16v-2z"
+    />
+  </g>
+</svg>

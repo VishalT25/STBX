@@ -1,59 +1,67 @@
-# Aura IPTV ⚡
-### A Modern, Ultra-Sleek Stalker / Ministra MAG Portal Web & Desktop Player
+# STBX ⚡
+### High-Performance Apple-Native Stalker / Ministra IPTV Media Player
 
-**Aura IPTV** is a production-grade, high-performance IPTV client application built for modern web and desktop environments. It interfaces with standard **Infomir MAG / Stalker / Ministra** middleware portals via virtual hardware MAC address authentication and custom header spoofing, delivering a world-class streaming experience reminiscent of Apple TV+ and Plex.
+**STBX** is a **free-to-download**, production-grade, high-performance IPTV client application built for macOS and modern web environments. Designed with native Apple liquid-glass aesthetics, STBX interfaces with standard **Infomir MAG / Stalker / Ministra** middleware portals via virtual hardware MAC address authentication and custom header spoofing, delivering a zero-latency streaming experience with 4K UHD support, VOD feature films, TV series with seasons and episodes, native AirPlay/casting, and subtitles.
+
+---
+
+## ☕ Support STBX
+
+STBX is completely **free to download and use**—no paywalls, no ads, and no subscriptions required from us. If STBX makes your viewing experience better and you'd like to help keep development and hosting running, consider buying me a coffee:
+
+[![Buy Me A Coffee](https://img.shields.io/badge/Buy%20Me%20A%20Coffee-FFDD00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/vishalt25)
+
+> You can customize the in-app donation link anytime via `VITE_SUPPORT_URL` or in [`client/src/config/brand.ts`](client/src/config/brand.ts).
 
 ---
 
 ## 🌟 Key Features
 
-- **Ministra & Stalker Protocol Engine**: Emulates Infomir MAG250 set-top boxes with hardware MAC cookie injection, token negotiation, and stream command extraction.
-- **Glassmorphic Obsidian Dark Mode**: Refined `#080C14` backdrop, frosted translucent panels (`backdrop-blur-xl`), electric indigo/cyan glow accents, and fluid animations.
-- **High-Fidelity Video Canvas**:
-  - `hls.js` video playback engine with adaptive bitrate (ABR) switching and automatic error recovery.
+- **Ministra & Stalker Protocol Engine**: Emulates Infomir MAG250/254 set-top boxes with hardware MAC cookie injection, token negotiation, and stream command extraction.
+- **Apple Liquid-Glass UI & Canvas**: Refined obsidian canvas (`#0d0c0e`), frosted translucent materials (`backdrop-blur-xl`), universal accent theme customizer, and fluid spring animations.
+- **Comprehensive Media Support**:
+  - **Live Broadcast TV**: Category filtering, instant channel switching, auto-reconnect, and interactive EPG.
+  - **VOD Feature Films**: High-definition movie library with genre filtering and instant playback.
+  - **TV Series Hub**: Multi-season, episode drawer with summaries, episode duration, and progress tracking.
+  - **Subtitles & Closed Captions**: Embedded WebKit text tracks plus external `.vtt` and `.srt` file loading.
+- **AirPlay & Local Network Casting**:
+  - Stream directly to Apple TV, Smart TVs, and AirPlay/DLNA endpoints over local WiFi with minimal latency.
+- **Floating Live Search**:
+  - Instant autofill popover displaying live matching channels, movies, and series with direct keyboard navigation.
+- **Subscription Tracker**:
+  - In-app expiration tracker with visual alert banners and quick renewal date calculation.
+- **High-Fidelity Video Controls**:
+  - Slim, tactile media bar with scrub controls for VOD/series and "Jump to Live" sync for live TV.
   - Multi-aspect ratio toggle (`16:9`, `Fill`, `Cover`, `4:3`).
-  - Auto-hiding On-Screen Display (OSD) with smooth fade-out during playback.
-  - Real-time Stream Diagnostics & Telemetry (Buffer health, latency, bandwidth bitrate, dropped frames, resolution).
   - Picture-in-Picture (PiP) and Mini-player mode.
-- **Channel Surfing & Navigation**:
-  - Slide-out Channel Surf Drawer (`Q` or `←`).
-  - Interactive Electronic Program Guide (EPG) drawer with live timeline progress bars.
-  - Full search filter by channel name, channel number, and program title (`/`).
-  - Category / Genre chips and sidebar filters.
-  - Bookmarked Favorites and Recent Watch History.
-- **Multiple Portal Profiles & Hardware Spoofing**:
-  - Support for multiple Stalker / Ministra portals.
-  - Auto-formatting Infomir MAC address input (`00:1A:79:XX:XX:XX`).
-  - "Generate Random Infomir MAC" utility.
-  - Live Connection Diagnostic tool measuring round-trip latency, token handshake status, active subscription expiry, and genre counts.
-  - Instant 1-click **Cloud Showcase Demo** with real legal HLS feeds for testing without credentials.
-- **Local Persistence**: IndexedDB via Dexie.js for instant caching of profiles, channels, favorites, and watch history.
-- **Keyboard Shortcuts**: Full remote-control feel:
+  - Stream diagnostics overlay (bitrate, buffer health, resolution, dropped frames).
+- **Keyboard Shortcuts**:
   - <kbd>Space</kbd>: Play / Pause
   - <kbd>↑</kbd> / <kbd>↓</kbd>: Previous / Next channel
+  - <kbd>←</kbd> / <kbd>→</kbd>: Skip -10s / +10s (VOD & Series)
   - <kbd>F</kbd>: Fullscreen toggle
   - <kbd>M</kbd>: Mute / Unmute
-  - <kbd>Q</kbd> / <kbd>←</kbd>: Channel Surf overlay
+  - <kbd>Q</kbd>: Channel Surf overlay
   - <kbd>E</kbd>: EPG Program Guide
   - <kbd>S</kbd>: Stream Diagnostics Telemetry
-  - <kbd>/</kbd>: Focus search bar
+  - <kbd>/</kbd>: Quick search
 
 ---
 
-## 🏗 Architecture & Stalker Emulation
+## 🏗 Architecture
 
 ```
 ┌────────────────────────────────────────────────────────┐
-│                   Aura IPTV Client                     │
-│  (React 19 + TypeScript + Vite + Tailwind + Hls.js)    │
+│                      STBX Client                       │
+│    (React + TypeScript + Vite + Tailwind + Hls.js)     │
 └───────────────────────────┬────────────────────────────┘
                             │ /api/*
 ┌───────────────────────────▼────────────────────────────┐
-│              Aura Stalker Proxy Server                 │
-│                 (Node.js + Express)                    │
+│                    STBX Proxy Server                   │
+│                   (Node.js + Express)                  │
 │  - Spoofed Headers: User-Agent, X-User-Agent, Cookie   │
 │  - Protocol Handshake & Token Management               │
-│  - CORS Resolution & Stream URL Translation            │
+│  - Stream Proxy & LAN Casting Transceiver              │
 └───────────────────────────┬────────────────────────────┘
                             │
 ┌───────────────────────────▼────────────────────────────┐
@@ -62,31 +70,16 @@
 └────────────────────────────────────────────────────────┘
 ```
 
-### Spoofed Hardware Identifiers
-The local proxy injects the required Infomir MAG headers on all upstream requests:
-- **`User-Agent`**: `Mozilla/5.0 (QtEmbedded; U; Linux; C) AppleWebKit/533.3 (KHTML, like Gecko) MAG200 stbapp ver: 2 rev: 250 Safari/533.3`
-- **`X-User-Agent`**: `Model: MAG250; Link: WiFi`
-- **`Cookie`**: `mac=${encodeURIComponent(macAddress)}; stb_lang=en; timezone=GMT; keep_alive=1`
-- **`Authorization`**: `Bearer <SESSION_TOKEN>`
-
-### API Protocol Flow
-1. **Handshake**: `GET ${portalUrl}?type=stb&action=handshake&token=&JsHttpRequest=1-xml`
-2. **Profile Auth**: `GET ${portalUrl}?type=stb&action=get_profile&hd=1&stb_type=MAG250&auth_second_step=1&JsHttpRequest=1-xml`
-3. **Categories / Genres**: `GET ${portalUrl}?type=itv&action=get_genres&JsHttpRequest=1-xml`
-4. **Channel Directory**: `GET ${portalUrl}?type=itv&action=get_ordered_list&genre=${genreId}&fav=0&sortby=number&JsHttpRequest=1-xml`
-5. **Stream Link Resolution**: `GET ${portalUrl}?type=itv&action=create_link&cmd=${encodeURIComponent(channelCmd)}&JsHttpRequest=1-xml`
-6. **EPG Schedule**: `GET ${portalUrl}?type=itv&action=get_epg_info&period=24&JsHttpRequest=1-xml`
-
 ---
 
-## 🚀 Quick Start
+## 🚀 Getting Started
 
 ### 1. Install Dependencies
 ```bash
 npm run install:all
 ```
 
-### 2. Start Both Backend & Frontend
+### 2. Start in Development Mode
 ```bash
 npm run dev
 ```
@@ -94,9 +87,27 @@ npm run dev
 - **Frontend Client**: [http://localhost:5173](http://localhost:5173)
 - **Proxy Server**: [http://localhost:3001](http://localhost:3001)
 
-### 3. Usage & Setup
-1. Launch the app in your browser at `http://localhost:5173`.
-2. By default, **Aura Cloud Showcase Demo** is loaded, allowing you to immediately explore and test live HLS streaming channels.
-3. Click the **Portal Setup** button (or the profile badge in the sidebar) to add your Stalker portal URL and Virtual MAC address.
-4. Click **Test Connection** to diagnose your connection latency, authentication token, and account status.
-5. Click **Save & Connect** to load your channels!
+### 3. Build for Production
+```bash
+npm run build
+```
+
+---
+
+## ⚙️ Configuration & Setup
+
+1. Launch STBX in your browser at `http://localhost:5173` or run the desktop app.
+2. Open **Settings** (or click **Portal Setup** on first launch) to enter your provider's Stalker portal URL and your registered MAG MAC address.
+3. Test your handshake with the built-in diagnostic tool.
+4. Save and start streaming.
+
+---
+
+## ⚖️ Legal & Content Disclaimer
+
+STBX is strictly an independent, general-purpose client media player utility (comparable to VLC or a standard web browser).
+- **Zero Content Included**: STBX does **not** supply, host, store, index, scrape, broadcast, distribute, sell, or resell any media content, television channels, movies, playlists, or IPTV subscriptions. No channels or third-party credentials are bundled with STBX.
+- **No Affiliation**: STBX and its developer(s) have **no affiliation, partnership, or association** with any third-party IPTV providers, content distributors, or Stalker/Ministra middleware operators.
+- **User Responsibility**: Users are solely and exclusively responsible for supplying their own portal URLs/credentials and verifying that they hold lawful authorization to access any configured streams under applicable copyright and telecommunications laws. STBX strictly prohibits and does not condone unauthorized streaming of copyrighted material.
+- **DMCA & Takedowns**: Because STBX hosts no servers or media streams and has no technical ability to disable third-party streams, any copyright notice must be directed to the respective third-party stream host or portal operator.
+- **No Warranty & Limitation of Liability**: STBX is provided free of charge **"AS IS"** without warranties of any kind. The author(s) are not liable for any damages or claims arising from user-configured portals or third-party streams.

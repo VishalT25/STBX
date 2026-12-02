@@ -11,7 +11,7 @@ export function useFavorites(profileId: string) {
       setFavoriteIds(new Set(items.map(i => i.channelId)));
     } catch {
       // Fallback to localStorage
-      const local = localStorage.getItem(`aura_favs_${profileId}`);
+      const local = localStorage.getItem(`stbx_favs_${profileId}`);
       if (local) {
         try {
           setFavoriteIds(new Set(JSON.parse(local)));
@@ -48,7 +48,7 @@ export function useFavorites(profileId: string) {
           }
         } catch {
           // Sync localStorage
-          localStorage.setItem(`aura_favs_${profileId}`, JSON.stringify(Array.from(next)));
+          localStorage.setItem(`stbx_favs_${profileId}`, JSON.stringify(Array.from(next)));
         }
       })();
 
