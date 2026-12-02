@@ -50,6 +50,9 @@ function storeResponseCookies(url: string, setCookieHeader: any) {
     if (!cookies) return;
 
     const u = new URL(url);
+    if (cdnCookieJar.size > 500) {
+      cdnCookieJar.clear();
+    }
     cdnCookieJar.set(u.hostname, cookies);
     const pathPrefix = u.pathname.split('/').filter(Boolean)[0];
     if (pathPrefix) {
@@ -78,6 +81,17 @@ export async function handleStreamProxy(req: Request, res: Response) {
 
   if (!targetUrl) {
     res.status(400).send('Missing target url query parameter');
+    return;
+  }
+
+  try {
+    const parsedTarget = new URL(targetUrl);
+    if (parsedTarget.protocol !== 'http:' && parsedTarget.protocol !== 'https:') {
+      res.status(400).send('Only http:// and https:// stream URLs are supported');
+      return;
+    }
+  } catch {
+    res.status(400).send('Invalid target url');
     return;
   }
 

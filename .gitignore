@@ -8,6 +8,7 @@ dist
 # Build outputs
 client/src-tauri/target
 client/src-tauri/gen
+client/src-tauri/binaries/stbx-server*
 
 # Local tooling
 .agent

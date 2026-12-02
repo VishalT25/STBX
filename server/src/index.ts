@@ -484,7 +484,8 @@ app.post('/api/subtitles/convert-srt', (req: Request, res: Response) => {
   res.send(vtt);
 });
 
-app.listen(PORT, () => {
-  console.log(`\n🚀 STBX IPTV Proxy Server running at http://localhost:${PORT}`);
+const HOST = process.env.HOST || '127.0.0.1';
+app.listen(Number(PORT), HOST, () => {
+  console.log(`\n🚀 STBX IPTV Proxy Server running at http://${HOST}:${PORT}`);
   console.log(`📡 Ready to emulate Infomir MAG Stalker / Ministra portals\n`);
 });

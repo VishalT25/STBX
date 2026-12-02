@@ -22,6 +22,7 @@ import { StalkerApi } from './services/api';
 import { ViewMode, StalkerChannel } from './types';
 import { Clapperboard, Globe } from 'lucide-react';
 import { KNOWN_LANGUAGES, groupMediaByCanonicalTitle, MediaEdition, isVodChannel } from './utils/mediaNormalization';
+import { openExternalUrl } from './utils/openExternal';
 
 export function App() {
   const {
@@ -97,6 +98,26 @@ export function App() {
     }
     const savedTone = localStorage.getItem('stbx_theme_bg') || 'obsidian';
     document.documentElement.setAttribute('data-bg', savedTone);
+  }, []);
+
+  // Intercept external <a target="_blank"> clicks in Tauri so they open in the system browser
+  useEffect(() => {
+    const isTauri = Boolean((window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__);
+    if (!isTauri) return;
+
+    const handleExternalLinkClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      const anchor = target?.closest('a[href]') as HTMLAnchorElement | null;
+      if (!anchor) return;
+      const href = anchor.getAttribute('href') || '';
+      if (href.startsWith('https://') || href.startsWith('http://')) {
+        e.preventDefault();
+        openExternalUrl(href);
+      }
+    };
+
+    document.addEventListener('click', handleExternalLinkClick);
+    return () => document.removeEventListener('click', handleExternalLinkClick);
   }, []);
 
   const displayedChannels = useMemo(() => {

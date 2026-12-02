@@ -20,8 +20,13 @@ import {
 
 const getApiBase = (): string => {
   if (typeof window !== 'undefined') {
-    // Only in packaged custom desktop scheme (tauri:// or file://) target the direct backend port
-    if (window.location.protocol === 'tauri:' || window.location.protocol === 'file:') {
+    const { protocol, hostname } = window.location;
+    const isPackagedTauri =
+      protocol === 'tauri:' ||
+      protocol === 'file:' ||
+      hostname === 'tauri.localhost' ||
+      hostname.endsWith('.tauri.localhost');
+    if (isPackagedTauri) {
       return 'http://127.0.0.1:3001/api';
     }
     return '/api';

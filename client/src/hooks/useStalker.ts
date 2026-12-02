@@ -68,8 +68,11 @@ export function useStalker() {
 
     const isTauriProd =
       typeof window !== 'undefined' &&
-      (window.location.protocol === 'tauri:' || window.location.protocol === 'file:');
-    const base = isTauriProd ? 'http://localhost:3001/api/stream-proxy' : '/api/stream-proxy';
+      (window.location.protocol === 'tauri:' ||
+        window.location.protocol === 'file:' ||
+        window.location.hostname === 'tauri.localhost' ||
+        window.location.hostname.endsWith('.tauri.localhost'));
+    const base = isTauriProd ? 'http://127.0.0.1:3001/api/stream-proxy' : '/api/stream-proxy';
     return `${base}?url=${encodeURIComponent(rawUrl)}&mac=${encodeURIComponent(mac)}`;
   }, []);
 
