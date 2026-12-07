@@ -1,0 +1,535 @@
+import AVFoundation
+import AVKit
+import Foundation
+import MediaPlayer
+import Observation
+import STBXCore
+import SwiftUI
+
+@MainActor
+@Observable
+public final class PlaybackCoordinator: NSObject {
+    public var currentChannel: StalkerChannel?
+    public var previousChannel: StalkerChannel?
+    public var activeEpisode: StalkerSeriesEpisode?
+    public var currentMediaType: MediaType = .live
+
+    public var isPlaying: Bool = false
+    public var isBuffering: Bool = false
+    public var isFullScreenPresented: Bool = false
+    public var errorMessage: String?
+
+    public var currentTime: Double = 0
+    public var duration: Double = 0
+    public var playbackRate: Float = 1.0
+    public var volume: Float = 1.0
+    public var isMuted: Bool = false
+    public var aspectRatio: AspectRatioMode = .fit
+    public var bufferMode: BufferMode = .balanced
+
+    public var telemetry = PlayerTelemetry()
+    /// Diagnostics (access log, buffer, resolution) are only sampled while someone is looking.
+    @ObservationIgnored public var isTelemetryVisible = false
+    public private(set) var subtitles = SubtitleState.off
+    public private(set) var embeddedSubtitles: [AVMediaSelectionOption] = []
+    public private(set) var selectedEmbedded: AVMediaSelectionOption?
+    @ObservationIgnored private var subtitleCues: [SubtitleCue] = []
+    @ObservationIgnored private var subtitleTask: Task<Void, Never>?
+    @ObservationIgnored private var relink: (@MainActor () async -> URL?)?
+    @ObservationIgnored private var attempts = 0
+    public var activeSubtitleText: String = ""
+    public var subtitleStyle = SubtitleStyle()
+
+    public var sleepTimerRemainingSeconds: Int?
+    public var upNextEpisode: StalkerSeriesEpisode?
+    public var upNextCountdownSeconds: Int?
+
+    public var player: AVPlayer?
+    public private(set) var pipController: AVPictureInPictureController?
+
+    private var currentMacAddress: String = DemoCatalog.defaultDemoMac
+    private var timeObserverToken: Any?
+    private var statusObservation: NSKeyValueObservation?
+    private var rateObservation: NSKeyValueObservation?
+    private var sleepTimerTask: Task<Void, Never>?
+    private var upNextTask: Task<Void, Never>?
+    private var lastProgressSaveTime: Double = 0
+
+    public var onSaveWatchProgress: ((StalkerChannel, Double, Double) -> Void)?
+    public var onNextTrack: (() -> Void)?
+    public var onPreviousTrack: (() -> Void)?
+
+    public override init() {
+        super.init()
+        // The playback session is claimed on first play, not at launch: claiming it at launch
+        // stopped the user's music the moment the app opened.
+        configureRemoteCommands()
+    }
+
+    public var hasActiveSession: Bool {
+        currentChannel != nil && player != nil
+    }
+
+    public func configureAudioSession() {
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.playback, mode: .moviePlayback, policy: .longFormVideo)
+        try? session.setActive(true)
+    }
+
+    public func load(
+        streamURL: URL,
+        channel: StalkerChannel,
+        mediaType: MediaType,
+        macAddress: String,
+        resumeSeconds: Double? = nil,
+        episode: StalkerSeriesEpisode? = nil,
+        relink: (@MainActor () async -> URL?)? = nil
+    ) async {
+        self.relink = relink
+        attempts = 0
+        if let existing = currentChannel, existing.id != channel.id, mediaType == .live {
+            previousChannel = existing
+        }
+
+        configureAudioSession()
+        currentChannel = channel
+        activeEpisode = episode
+        currentMediaType = mediaType
+        currentMacAddress = macAddress
+        errorMessage = nil
+        isBuffering = true
+        activeSubtitleText = ""
+        resetSubtitles()
+        upNextEpisode = nil
+        upNextCountdownSeconds = nil
+        upNextTask?.cancel()
+
+        var playURL = streamURL
+        if mediaType == .live {
+            playURL = await PortalStream.prepared(live: streamURL)
+            guard currentChannel?.id == channel.id else { return }   // changed channel meanwhile
+        }
+        setupPlayer(with: playURL, mediaType: mediaType, resumeSeconds: resumeSeconds)
+        if mediaType != .live {
+            loadEmbeddedSubtitles()
+            if let language = preferredSubtitleLanguage { findSubtitles(language: language) }
+        }
+    }
+
+    /// One retry with a fresh link and a plain request; then say what the server sent.
+    private func recover(from error: Error?, url: URL, mediaType: MediaType, resumeSeconds: Double?) async {
+        let channel = currentChannel?.id
+        // 'fmt?': usually MP2 audio. Convert it on the device and carry on.
+        if (error as NSError?)?.code == 1_718_449_215, url.host() != "127.0.0.1",
+           let converted = try? await AudioBridge.shared.playlist(for: url) {
+            guard currentChannel?.id == channel else { return }
+            setupPlayer(with: converted, mediaType: mediaType, resumeSeconds: resumeSeconds, identified: false)
+            return
+        }
+        // `relink` hands out the next thing to try, then nil.
+        if attempts < 4, let fresh = await relink?() {
+            attempts += 1
+            guard currentChannel?.id == channel else { return }
+            setupPlayer(with: fresh, mediaType: mediaType, resumeSeconds: resumeSeconds, identified: false)
+            return
+        }
+        let report = await PortalStream.diagnose(url, error: error)
+        guard currentChannel?.id == channel else { return }
+        isBuffering = false
+        errorMessage = "\(PortalStream.explain(error))\n\n\(report)"
+    }
+
+    private func setupPlayer(with url: URL, mediaType: MediaType, resumeSeconds: Double?, identified: Bool = true) {
+        tearDownObservers()
+
+        let item = PortalStream.item(url: url, macAddress: currentMacAddress, identified: identified)
+        // Live on "Balanced" leaves buffering to iOS: forcing a target stretched channel start
+        // from 2 seconds to 20 on providers that serve 8-second segments.
+        if mediaType != .live || bufferMode != .balanced {
+            item.preferredForwardBufferDuration = bufferMode.preferredForwardBufferDuration
+        }
+        item.canUseNetworkResourcesForLiveStreamingWhilePaused = true
+
+        let avPlayer: AVPlayer
+        if let existing = self.player {
+            existing.replaceCurrentItem(with: item)
+            avPlayer = existing
+        } else {
+            avPlayer = AVPlayer(playerItem: item)
+            avPlayer.allowsExternalPlayback = true
+            avPlayer.usesExternalPlaybackWhileExternalScreenIsActive = true
+            self.player = avPlayer
+        }
+
+        avPlayer.volume = isMuted ? 0 : volume
+        // An Apple TV can't reach this phone's loopback; converted audio plays through the phone.
+        avPlayer.allowsExternalPlayback = url.host() != "127.0.0.1"
+        // Ask to play now. Waiting for `readyToPlay` first deadlocks on live streams that only
+        // become ready once something is playing them: a spinner forever.
+        avPlayer.play()
+
+        statusObservation = item.observe(\.status, options: [.new]) { [weak self] observedItem, _ in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                switch observedItem.status {
+                case .readyToPlay:
+                    self.isBuffering = false
+                    if let resumeSeconds, resumeSeconds > 15, mediaType != .live {
+                        let target = CMTime(seconds: resumeSeconds, preferredTimescale: 600)
+                        await self.player?.seek(to: target)
+                    }
+                    self.player?.play()
+                    self.player?.rate = self.playbackRate
+                    self.updateNowPlayingInfo()
+                case .failed:
+                    await self.recover(from: observedItem.error, url: url, mediaType: mediaType, resumeSeconds: resumeSeconds)
+                default:
+                    break
+                }
+            }
+        }
+
+        rateObservation = avPlayer.observe(\.rate, options: [.new]) { [weak self] p, _ in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.isPlaying = p.rate > 0
+                self.updateNowPlayingInfo()
+            }
+        }
+
+        // Live needs only the lag readout (1 Hz). VOD needs a scrubber and subtitle timing (4 Hz).
+        // The observer is delivered on the main queue, so no per-tick Task hop.
+        let interval = CMTime(seconds: mediaType == .live ? 1.0 : 0.25, preferredTimescale: 600)
+        timeObserverToken = avPlayer.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] cmTime in
+            MainActor.assumeIsolated {
+                self?.handlePeriodicTick(cmTime: cmTime)
+            }
+        }
+    }
+
+    private func handlePeriodicTick(cmTime: CMTime) {
+        guard let player, let item = player.currentItem else { return }
+        let secs = cmTime.seconds.isFinite ? cmTime.seconds : 0
+        let isLive = currentMediaType == .live
+
+        // @Observable notifies on every set, equal or not; only write what changed.
+        if !isLive {
+            if currentTime != secs { currentTime = secs }
+            let itemDuration = item.duration.seconds
+            let newDuration = (itemDuration.isFinite && itemDuration > 0) ? itemDuration : 0
+            if duration != newDuration { duration = newDuration }
+        }
+
+        if !subtitleCues.isEmpty {
+            let text = SubtitleEngine.activeCueText(
+                in: subtitleCues,
+                at: secs,
+                syncOffsetSec: subtitleStyle.syncOffsetSec
+            )
+            if activeSubtitleText != text { activeSubtitleText = text }
+        } else if !activeSubtitleText.isEmpty {
+            activeSubtitleText = ""
+        }
+
+        if !isLive, duration > 0, abs(secs - lastProgressSaveTime) >= 15.0 {
+            persistProgress(at: secs)
+        }
+
+        var next = telemetry
+        if isLive, let seekable = item.seekableTimeRanges.last?.timeRangeValue {
+            let liveEdge = seekable.start.seconds + seekable.duration.seconds
+            // Whole seconds: the UI only cares whether lag crosses a threshold.
+            next.liveLagSec = max(0, (liveEdge - secs).rounded())
+        } else {
+            next.liveLagSec = 0
+        }
+
+        if isTelemetryVisible {
+            if let range = item.loadedTimeRanges.first?.timeRangeValue {
+                next.bufferDurationSec = max(0, range.start.seconds + range.duration.seconds - secs)
+            }
+            if let event = item.accessLog()?.events.last {
+                next.bitrateMbps = event.indicatedBitrate / 1_000_000
+                next.droppedFrames = event.numberOfDroppedVideoFrames
+            }
+            let size = item.presentationSize
+            if size.width > 0 && size.height > 0 {
+                next.resolutionLabel = "\(Int(size.width))×\(Int(size.height))"
+            }
+        }
+        if next != telemetry { telemetry = next }
+    }
+
+    private func persistProgress(at secs: Double) {
+        guard currentMediaType != .live, let ch = currentChannel, duration > 0 else { return }
+        lastProgressSaveTime = secs
+        onSaveWatchProgress?(ch, secs, duration)
+    }
+
+    public func attachPiP(to layer: AVPlayerLayer) {
+        guard AVPictureInPictureController.isPictureInPictureSupported() else { return }
+        if pipController?.playerLayer === layer { return }
+        let controller = AVPictureInPictureController(playerLayer: layer)
+        controller?.canStartPictureInPictureAutomaticallyFromInline = true
+        self.pipController = controller
+    }
+
+    public func togglePiP() {
+        guard let pipController else { return }
+        if pipController.isPictureInPictureActive {
+            pipController.stopPictureInPicture()
+        } else {
+            pipController.startPictureInPicture()
+        }
+    }
+
+    // MARK: - Transport Controls
+
+    public func play() {
+        player?.play()
+        player?.rate = playbackRate
+    }
+
+    public func pause() {
+        player?.pause()
+        if let t = player?.currentTime().seconds, t.isFinite { persistProgress(at: t) }
+    }
+
+    public func togglePlayPause() {
+        if isPlaying {
+            pause()
+        } else {
+            play()
+        }
+    }
+
+    /// `precise: false` lands on the nearest keyframe: cheap enough to follow a finger.
+    /// Exact seeks force a decode from the previous keyframe and stutter when queued.
+    public func seek(to seconds: Double, precise: Bool = true) {
+        guard let player else { return }
+        let target = CMTime(seconds: max(0, seconds), preferredTimescale: 600)
+        let tolerance: CMTime = precise ? .zero : CMTime(seconds: 2, preferredTimescale: 600)
+        player.seek(to: target, toleranceBefore: tolerance, toleranceAfter: tolerance)
+        if currentTime != seconds { currentTime = max(0, seconds) }
+    }
+
+    public func skip(by delta: Double) {
+        seek(to: currentTime + delta)
+    }
+
+    public func setRate(_ rate: Float) {
+        playbackRate = rate
+        if isPlaying {
+            player?.rate = rate
+        }
+    }
+
+    public func toggleMute() {
+        isMuted.toggle()
+        player?.volume = isMuted ? 0 : volume
+    }
+
+    public func jumpToLive() {
+        guard let item = player?.currentItem,
+              let seekable = item.seekableTimeRanges.last?.timeRangeValue else {
+            play()
+            return
+        }
+        let liveEdge = seekable.start.seconds + seekable.duration.seconds - 1.0
+        if liveEdge.isFinite && liveEdge > 0 {
+            seek(to: liveEdge)
+        }
+        play()
+    }
+
+    public func cycleAspectRatio() {
+        let all = AspectRatioMode.allCases
+        if let idx = all.firstIndex(of: aspectRatio) {
+            aspectRatio = all[(idx + 1) % all.count]
+        }
+    }
+
+    public func setSleepTimer(minutes: Int?) {
+        sleepTimerTask?.cancel()
+        guard let minutes, minutes > 0 else {
+            sleepTimerRemainingSeconds = nil
+            return
+        }
+        sleepTimerRemainingSeconds = minutes * 60
+        sleepTimerTask = Task {
+            while let rem = sleepTimerRemainingSeconds, rem > 0 {
+                try? await Task.sleep(for: .seconds(1))
+                if Task.isCancelled { return }
+                sleepTimerRemainingSeconds = rem - 1
+            }
+            if !Task.isCancelled {
+                pause()
+                sleepTimerRemainingSeconds = nil
+            }
+        }
+    }
+
+    public func stopAndClear() {
+        if let t = player?.currentTime().seconds, t.isFinite { persistProgress(at: t) }
+        tearDownObservers()
+        player?.pause()
+        player = nil
+        currentChannel = nil
+        activeEpisode = nil
+        isPlaying = false
+        isFullScreenPresented = false
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+    }
+
+    private func tearDownObservers() {
+        if let token = timeObserverToken, let player {
+            player.removeTimeObserver(token)
+        }
+        timeObserverToken = nil
+        statusObservation?.invalidate()
+        statusObservation = nil
+        rateObservation?.invalidate()
+        rateObservation = nil
+    }
+
+    // MARK: - Lock Screen & Control Center
+
+    private func configureRemoteCommands() {
+        let center = MPRemoteCommandCenter.shared()
+        center.playCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.play() }
+            return .success
+        }
+        center.pauseCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.pause() }
+            return .success
+        }
+        center.togglePlayPauseCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.togglePlayPause() }
+            return .success
+        }
+        center.skipForwardCommand.preferredIntervals = [10]
+        center.skipForwardCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.skip(by: 10) }
+            return .success
+        }
+        center.skipBackwardCommand.preferredIntervals = [10]
+        center.skipBackwardCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.skip(by: -10) }
+            return .success
+        }
+        center.nextTrackCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.onNextTrack?() }
+            return .success
+        }
+        center.previousTrackCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.onPreviousTrack?() }
+            return .success
+        }
+    }
+
+    private func updateNowPlayingInfo() {
+        guard let ch = currentChannel else { return }
+        var info: [String: Any] = [
+            MPMediaItemPropertyTitle: activeEpisode.map { "S\($0.seasonNumber)E\($0.episodeNumber) • \($0.name)" } ?? ch.name,
+            MPMediaItemPropertyArtist: activeEpisode != nil ? ch.name : ChannelBrandingParser.parse(ch).displayInfo,
+            MPNowPlayingInfoPropertyIsLiveStream: currentMediaType == .live,
+            MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? playbackRate : 0.0,
+            MPNowPlayingInfoPropertyElapsedPlaybackTime: currentTime
+        ]
+        if duration > 0 {
+            info[MPMediaItemPropertyPlaybackDuration] = duration
+        }
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+    }
+
+    // MARK: - Subtitles
+
+    /// The language the viewer last chose; nil when they turned subtitles off.
+    public var preferredSubtitleLanguage: String? {
+        get { UserDefaults.standard.string(forKey: "stbx_subtitle_language") }
+        set { UserDefaults.standard.set(newValue, forKey: "stbx_subtitle_language") }
+    }
+
+    /// What to search for: the show or film name, plus season and episode when there is one.
+    public var subtitleQuery: (title: String, season: Int?, episode: Int?) {
+        (currentChannel?.name ?? "", activeEpisode?.seasonNumber, activeEpisode?.episodeNumber)
+    }
+
+    public func turnOffSubtitles() {
+        preferredSubtitleLanguage = nil
+        resetSubtitles()
+        selectEmbedded(nil)
+    }
+
+    public func useSubtitles(_ result: SubtitleResult) {
+        preferredSubtitleLanguage = result.languageCode
+        apply(name: result.fileName) { try await SubtitleService.shared.downloadCues(from: result.downloadURL) }
+    }
+
+    /// A subtitle file the viewer picked from Files.
+    public func useSubtitles(file: URL) {
+        apply(name: file.lastPathComponent) {
+            let scoped = file.startAccessingSecurityScopedResource()
+            defer { if scoped { file.stopAccessingSecurityScopedResource() } }
+            let cues = SubtitleEngine.parseCues(from: SubtitleEngine.decode(try Data(contentsOf: file)))
+            guard !cues.isEmpty else { throw StalkerError.decodingError("That file has no readable subtitles.") }
+            return cues
+        }
+    }
+
+    public func selectEmbedded(_ option: AVMediaSelectionOption?) {
+        if option != nil { resetSubtitles() }
+        selectedEmbedded = option
+        guard let item = player?.currentItem else { return }
+        Task {
+            guard let group = try? await item.asset.loadMediaSelectionGroup(for: .legible) else { return }
+            item.select(option, in: group)
+        }
+    }
+
+    private func findSubtitles(language: String) {
+        let query = subtitleQuery
+        apply(name: nil) {
+            guard let best = try await SubtitleService.shared.search(
+                title: query.title, season: query.season, episode: query.episode, language: language
+            ).first else { throw StalkerError.notFound("No subtitles found for this title.") }
+            return try await SubtitleService.shared.downloadCues(from: best.downloadURL)
+        }
+    }
+
+    /// Every load goes through here, so a newer choice (or a new video) cancels the older one.
+    private func apply(name: String?, load: @escaping @Sendable () async throws -> [SubtitleCue]) {
+        resetSubtitles()
+        selectEmbedded(nil)
+        subtitles = .loading
+        subtitleTask = Task {
+            do {
+                let cues = try await load()
+                guard !Task.isCancelled else { return }
+                subtitleCues = cues
+                subtitles = .on(name ?? "Online subtitles")
+            } catch {
+                guard !Task.isCancelled else { return }
+                subtitles = .failed(error.localizedDescription)
+            }
+        }
+    }
+
+    private func resetSubtitles() {
+        subtitleTask?.cancel()
+        subtitleCues = []
+        activeSubtitleText = ""
+        subtitles = .off
+    }
+
+    private func loadEmbeddedSubtitles() {
+        embeddedSubtitles = []
+        selectedEmbedded = nil
+        guard let item = player?.currentItem else { return }
+        Task {
+            let group = try? await item.asset.loadMediaSelectionGroup(for: .legible)
+            if player?.currentItem === item { embeddedSubtitles = group?.options ?? [] }
+        }
+    }
+}

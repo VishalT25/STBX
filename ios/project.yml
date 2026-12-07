@@ -1,0 +1,44 @@
+name: STBX
+options:
+  bundleIdPrefix: com.stbx
+  deploymentTarget:
+    iOS: "18.0"
+  developmentLanguage: en
+  xcodeVersion: "26.0"
+
+packages:
+  STBXKit:
+    path: Packages/STBXKit
+
+settings:
+  base:
+    DEVELOPMENT_TEAM: KQ6B773275
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    TARGETED_DEVICE_FAMILY: "1,2"
+    SUPPORTS_MACCATALYST: NO
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+
+targets:
+  STBX:
+    type: application
+    platform: iOS
+    deploymentTarget: "18.0"
+    sources:
+      - path: STBX
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.stbx.app
+        PRODUCT_NAME: STBX
+        INFOPLIST_FILE: STBX/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        CODE_SIGN_STYLE: Automatic
+        GENERATE_INFOPLIST_FILE: NO
+    dependencies:
+      - package: STBXKit
+        product: STBXCore
+      - package: STBXKit
+        product: STBXPlayer
+      - package: STBXKit
+        product: STBXUI

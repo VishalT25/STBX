@@ -18,3 +18,9 @@ client/src-tauri/binaries/stbx-server*
 .cursor
 .gemini
 .impeccable
+
+# iOS build outputs
+ios/**/.build/
+ios/**/.swiftpm/
+ios/**/xcuserdata/
+ios/**/DerivedData/

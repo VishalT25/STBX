@@ -1,0 +1,380 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		1784040461FD6EE30DBDDD7A /* STBXUI in Frameworks */ = {isa = PBXBuildFile; productRef = 15936B07522981732CAC63AC /* STBXUI */; };
+		17D6DF8BB6A2DCC1B30E1BDF /* STBXPlayer in Frameworks */ = {isa = PBXBuildFile; productRef = 551337413F096C2893E782B3 /* STBXPlayer */; };
+		5D514A54C2F3DD4131B53E2C /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 4E8F48B7D5AEDDD8ADB8E5F6 /* PrivacyInfo.xcprivacy */; };
+		95531A81468CFC5E9A3164BA /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = EE0A7E78E7361130682971FE /* Assets.xcassets */; };
+		9ABC1DDA257C1CA99B43A9F3 /* STBXCore in Frameworks */ = {isa = PBXBuildFile; productRef = 5E0229E95A360FD21A298D9D /* STBXCore */; };
+		E470F6EB72022DA21D9F64F4 /* STBXApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 077AFD560E661473577E8CCE /* STBXApp.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		077AFD560E661473577E8CCE /* STBXApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = STBXApp.swift; sourceTree = "<group>"; };
+		4E8F48B7D5AEDDD8ADB8E5F6 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		79A4D3730F92583ADF698A18 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		A5F7D89B9CDEE2F312EB98AF /* STBX.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = STBX.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		E954CC57A321B2B18E72BF8F /* STBXKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = STBXKit; path = Packages/STBXKit; sourceTree = SOURCE_ROOT; };
+		EE0A7E78E7361130682971FE /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		EBC115EBC17E73FBE2690C2C /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9ABC1DDA257C1CA99B43A9F3 /* STBXCore in Frameworks */,
+				17D6DF8BB6A2DCC1B30E1BDF /* STBXPlayer in Frameworks */,
+				1784040461FD6EE30DBDDD7A /* STBXUI in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		1D0E038C75C25BB3510BDB09 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A5F7D89B9CDEE2F312EB98AF /* STBX.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		3B51B806DB1F1931C3D72996 /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				E954CC57A321B2B18E72BF8F /* STBXKit */,
+			);
+			path = Packages;
+			sourceTree = "<group>";
+		};
+		3EB8A35C39B48EF6C9DAB28E = {
+			isa = PBXGroup;
+			children = (
+				3B51B806DB1F1931C3D72996 /* Packages */,
+				FFCF0023EF2861249A23DC3D /* STBX */,
+				1D0E038C75C25BB3510BDB09 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		FFCF0023EF2861249A23DC3D /* STBX */ = {
+			isa = PBXGroup;
+			children = (
+				EE0A7E78E7361130682971FE /* Assets.xcassets */,
+				79A4D3730F92583ADF698A18 /* Info.plist */,
+				4E8F48B7D5AEDDD8ADB8E5F6 /* PrivacyInfo.xcprivacy */,
+				077AFD560E661473577E8CCE /* STBXApp.swift */,
+			);
+			path = STBX;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		7EDAB3FE7943DD3C26493BF9 /* STBX */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 6F6BA7423DCCC4E215368058 /* Build configuration list for PBXNativeTarget "STBX" */;
+			buildPhases = (
+				314CAC078F3878AC8BE4CCA4 /* Sources */,
+				25CCDBEC4D3CBBB2329B3694 /* Resources */,
+				EBC115EBC17E73FBE2690C2C /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = STBX;
+			packageProductDependencies = (
+				5E0229E95A360FD21A298D9D /* STBXCore */,
+				551337413F096C2893E782B3 /* STBXPlayer */,
+				15936B07522981732CAC63AC /* STBXUI */,
+			);
+			productName = STBX;
+			productReference = A5F7D89B9CDEE2F312EB98AF /* STBX.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		493165B4546B82EBAE29D98F /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 2600;
+				TargetAttributes = {
+					7EDAB3FE7943DD3C26493BF9 = {
+						DevelopmentTeam = KQ6B773275;
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = E337B954DCEE2B0BE0AD4A11 /* Build configuration list for PBXProject "STBX" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 3EB8A35C39B48EF6C9DAB28E;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				70F1BF4E0E70947309E4547E /* XCLocalSwiftPackageReference "Packages/STBXKit" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 1D0E038C75C25BB3510BDB09 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				7EDAB3FE7943DD3C26493BF9 /* STBX */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		25CCDBEC4D3CBBB2329B3694 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				95531A81468CFC5E9A3164BA /* Assets.xcassets in Resources */,
+				5D514A54C2F3DD4131B53E2C /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		314CAC078F3878AC8BE4CCA4 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E470F6EB72022DA21D9F64F4 /* STBXApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		4BB24075A775A9632E40997B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = KQ6B773275;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		7279DE66F007D36D3FB367AB /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = STBX/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.stbx.app;
+				PRODUCT_NAME = STBX;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		9BDEA9C48F8C63D879386DF3 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = STBX/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.stbx.app;
+				PRODUCT_NAME = STBX;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		D5BDB41D2F23BC7BA4D96B28 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = KQ6B773275;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		6F6BA7423DCCC4E215368058 /* Build configuration list for PBXNativeTarget "STBX" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9BDEA9C48F8C63D879386DF3 /* Debug */,
+				7279DE66F007D36D3FB367AB /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		E337B954DCEE2B0BE0AD4A11 /* Build configuration list for PBXProject "STBX" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D5BDB41D2F23BC7BA4D96B28 /* Debug */,
+				4BB24075A775A9632E40997B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		70F1BF4E0E70947309E4547E /* XCLocalSwiftPackageReference "Packages/STBXKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/STBXKit;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		15936B07522981732CAC63AC /* STBXUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = STBXUI;
+		};
+		551337413F096C2893E782B3 /* STBXPlayer */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = STBXPlayer;
+		};
+		5E0229E95A360FD21A298D9D /* STBXCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = STBXCore;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 493165B4546B82EBAE29D98F /* Project object */;
+}
