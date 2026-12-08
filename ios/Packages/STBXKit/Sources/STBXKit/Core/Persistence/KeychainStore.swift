@@ -9,44 +9,38 @@ struct PortalSecretIdentity: Codable, Sendable, Equatable {
     var signature: String?
 }
 
+/// Codable secrets, one keychain item per account, kept on this device only.
 enum KeychainStore {
     private static let service = "com.stbx.app.portal-identities"
 
-    static func saveIdentity(_ identity: PortalSecretIdentity, for profileId: String) {
-        guard let data = try? JSONEncoder().encode(identity) else { return }
-        let query: [String: Any] = [
+    private static func query(_ account: String) -> [String: Any] {
+        [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: profileId
+            kSecAttrAccount as String: account
         ]
-        SecItemDelete(query as CFDictionary)
-
-        var addQuery = query
-        addQuery[kSecValueData as String] = data
-        addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        SecItemAdd(addQuery as CFDictionary, nil)
     }
 
-    static func loadIdentity(for profileId: String) -> PortalSecretIdentity? {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: profileId,
-            kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne
-        ]
+    static func save(_ value: some Encodable, for account: String) {
+        guard let data = try? JSONEncoder().encode(value) else { return }
+        delete(account)
+        var item = query(account)
+        item[kSecValueData as String] = data
+        item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        SecItemAdd(item as CFDictionary, nil)
+    }
+
+    static func load<Value: Decodable>(_ type: Value.Type, for account: String) -> Value? {
+        var item = query(account)
+        item[kSecReturnData as String] = true
+        item[kSecMatchLimit as String] = kSecMatchLimitOne
         var result: AnyObject?
-        let status = SecItemCopyMatching(query as CFDictionary, &result)
-        guard status == errSecSuccess, let data = result as? Data else { return nil }
-        return try? JSONDecoder().decode(PortalSecretIdentity.self, from: data)
+        guard SecItemCopyMatching(item as CFDictionary, &result) == errSecSuccess,
+              let data = result as? Data else { return nil }
+        return try? JSONDecoder().decode(type, from: data)
     }
 
-    static func deleteIdentity(for profileId: String) {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: profileId
-        ]
-        SecItemDelete(query as CFDictionary)
+    static func delete(_ account: String) {
+        SecItemDelete(query(account) as CFDictionary)
     }
 }

@@ -48,6 +48,8 @@ final class STBXAppState {
     var isLoadingLive: Bool = false
     /// Schedules by channel id, filled as guide rows appear.
     private(set) var guide: [String: GuideRow] = [:]
+    /// Nil until Trakt is connected.
+    var trakt: TraktLibrary?
 
     var vodCategories: [StalkerGenre] = []
     var selectedVodCategoryId: String = "all"
@@ -88,6 +90,9 @@ final class STBXAppState {
         playback.onSaveWatchProgress = { [weak self] channel, current, duration in
             self?.saveWatchProgress(channel: channel, currentTime: current, duration: duration)
         }
+        playback.onScrobble = { [weak self] action, channel, episode, percent in
+            self?.scrobble(action, channel, episode: episode, percent: percent)
+        }
         playback.onNextTrack = { [weak self] in
             Task { await self?.zapChannel(delta: 1) }
         }
@@ -102,7 +107,7 @@ final class STBXAppState {
 
     func currentConfig() -> PortalRequestConfig? {
         guard let profile = activeProfile else { return nil }
-        let secret = KeychainStore.loadIdentity(for: profile.id)
+        let secret = KeychainStore.load(PortalSecretIdentity.self, for: profile.id)
         let mac = secret?.macAddress ?? DemoCatalog.defaultDemoMac
         return PortalRequestConfig(
             portalURL: profile.portalURL,
@@ -121,7 +126,7 @@ final class STBXAppState {
 
     func activeMacAddress() -> String {
         guard let profile = activeProfile else { return DemoCatalog.defaultDemoMac }
-        return KeychainStore.loadIdentity(for: profile.id)?.macAddress ?? DemoCatalog.defaultDemoMac
+        return KeychainStore.load(PortalSecretIdentity.self, for: profile.id)?.macAddress ?? DemoCatalog.defaultDemoMac
     }
 
     // MARK: - Bootstrap & Persistence
@@ -135,7 +140,7 @@ final class STBXAppState {
         if profiles.isEmpty {
             let demo = PortalProfile.makeDemoProfile()
             context.insert(demo)
-            KeychainStore.saveIdentity(PortalSecretIdentity(macAddress: DemoCatalog.defaultDemoMac), for: demo.id)
+            KeychainStore.save(PortalSecretIdentity(macAddress: DemoCatalog.defaultDemoMac), for: demo.id)
             try? context.save()
             loadProfilesFromStore()
         }
@@ -149,7 +154,9 @@ final class STBXAppState {
         }
 
         reloadSavedCollections()
+        async let sync: Void = refreshTrakt()
         await loadAllCatalogs()
+        await sync
     }
 
     func loadProfilesFromStore() {
@@ -234,7 +241,7 @@ final class STBXAppState {
             deviceId2: deviceId2,
             signature: signature
         )
-        KeychainStore.saveIdentity(secret, for: target.id)
+        KeychainStore.save(secret, for: target.id)
         try? modelContext.save()
 
         loadProfilesFromStore()
@@ -259,7 +266,7 @@ final class STBXAppState {
     func deleteProfile(_ profile: PortalProfile) async {
         guard let modelContext, profiles.count > 1 else { return }
         let wasActive = profile.id == activeProfile?.id
-        KeychainStore.deleteIdentity(for: profile.id)
+        KeychainStore.delete(profile.id)
         modelContext.delete(profile)
         try? modelContext.save()
         loadProfilesFromStore()
@@ -502,6 +509,7 @@ final class STBXAppState {
             mediaType: mediaType,
             macAddress: activeMacAddress(),
             resumeSeconds: resumeSeconds,
+            resumeFraction: mediaType == .live || resumeSeconds != nil ? nil : traktResumeFraction(channel, episode: episode),
             episode: episode,
             relink: relinker(
                 channel: channel, cmd: cmdToResolve, mediaType: mediaType, episode: episode, alternates: alternates
@@ -585,7 +593,9 @@ final class STBXAppState {
 
     func toggleFavorite(_ channel: StalkerChannel, mediaType: MediaType) {
         guard let modelContext, let profileId = activeProfile?.id else { return }
-        if let existing = favorites.first(where: { $0.channelID == channel.id }) {
+        let existing = favorites.first { $0.channelID == channel.id }
+        tellTrakt(bookmarked: existing == nil, channel, mediaType: mediaType)
+        if let existing {
             modelContext.delete(existing)
         } else {
             let payload = try? JSONEncoder().encode(channel)
@@ -743,7 +753,8 @@ final class STBXAppState {
         return new
     }
 
-    func setWatched(_ watched: Bool, seriesID: String, episodes: [StalkerSeriesEpisode]) {
+    func setWatched(_ watched: Bool, seriesID: String, episodes: [StalkerSeriesEpisode], tellingTrakt: Bool = true) {
+        if tellingTrakt { tellTrakt(watched: watched, seriesID: seriesID, episodes: episodes) }
         for episode in episodes {
             guard let mark = mark(seriesID: seriesID, episode: episode) else { continue }
             mark.watched = watched

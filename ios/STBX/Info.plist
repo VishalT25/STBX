@@ -31,6 +31,10 @@
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>STBX uses your local network to stream authenticated media to AirPlay devices and connect to Stalker portals on your LAN.</string>
+	<key>TraktClientID</key>
+	<string>$(TRAKT_CLIENT_ID)</string>
+	<key>TraktClientSecret</key>
+	<string>$(TRAKT_CLIENT_SECRET)</string>
 	<key>OpenSubtitlesAPIKey</key>
 	<string>$(OPENSUBTITLES_API_KEY)</string>
 	<key>UIBackgroundModes</key>

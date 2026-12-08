@@ -47,6 +47,10 @@ struct SettingsView: View {
                     if !otherProfiles.isEmpty { Text("Tap a portal to switch to it.") }
                 }
 
+                if TraktService.isConfigured {
+                    TraktSection(appState: appState)
+                }
+
                 Section("Appearance") {
                     AccentSwatchRow(selection: $appState.themeStore.accentHex)
 
@@ -391,7 +395,7 @@ struct PortalEditorView: View {
 
     private func load() {
         guard !loaded else { return }
-        let secret = KeychainStore.loadIdentity(for: profile.id)
+        let secret = KeychainStore.load(PortalSecretIdentity.self, for: profile.id)
         var d = PortalDraft()
         d.name = profile.name
         d.url = profile.portalURL

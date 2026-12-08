@@ -164,6 +164,7 @@ struct SeriesDetailView: View {
                 let loaded = try await appState.fetchSeriesDetails(for: show.id)
                 guard !Task.isCancelled else { return }
                 seasons = loaded
+                appState.importTraktWatched(into: show, episodes: loaded.flatMap(\.episodes))
                 if let season = upNext?.seasonNumber ?? loaded.first?.seasonNumber {
                     selectedSeasonNumber = season
                 }

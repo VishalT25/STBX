@@ -238,3 +238,10 @@ func dolbySoundSurvivesTheRewrap(file: String, entry: String, descriptor: String
     let ranked = SubtitleService.ranked(rows, title: "inception", year: 2010, language: "eng", frameRate: 23.976)
     #expect(ranked.map(\.id) == [3, 2, 1])
 }
+
+@Test func traktMatchesPortalNamesToItsTitles() {
+    let portal = TraktTitle(portalName: "Spider-Man: No Way Home (2021) [HIN] 4K", year: nil)
+    #expect(portal.year == 2021)
+    #expect(portal.key == TraktTitle(title: "Spider-Man: No Way Home").key)
+    #expect(TraktItem.episode(portal, season: 1, number: 2).key != TraktItem.movie(portal).key)
+}

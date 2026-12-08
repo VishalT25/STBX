@@ -44,6 +44,19 @@ struct SavedCollectionsView: View {
                 }
             }
 
+            if let watchlist = appState.trakt?.watchlist, !watchlist.isEmpty {
+                Section("Trakt Watchlist") {
+                    ForEach(watchlist.prefix(30), id: \.self) { listing in
+                        NavigationLink {
+                            TraktTitleView(appState: appState, listing: listing)
+                        } label: {
+                            Label(listing.title.title, systemImage: "bookmark")
+                                .foregroundStyle(.primary)
+                        }
+                    }
+                }
+            }
+
             if !appState.history.isEmpty {
                 Section("Recently Watched") {
                     ForEach(appState.history.prefix(20)) { hist in

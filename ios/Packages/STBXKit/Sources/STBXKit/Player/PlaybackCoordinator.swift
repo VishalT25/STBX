@@ -58,6 +58,8 @@ final class PlaybackCoordinator: NSObject {
     private var lastProgressSaveTime: Double = 0
 
     var onSaveWatchProgress: ((StalkerChannel, Double, Double) -> Void)?
+    var onScrobble: ((ScrobbleAction, StalkerChannel, StalkerSeriesEpisode?, Double) -> Void)?
+    private var lastScrobble: ScrobbleAction?
     var onNextTrack: (() -> Void)?
     var onPreviousTrack: (() -> Void)?
 
@@ -110,6 +112,7 @@ final class PlaybackCoordinator: NSObject {
         mediaType: MediaType,
         macAddress: String,
         resumeSeconds: Double? = nil,
+        resumeFraction: Double? = nil,
         episode: StalkerSeriesEpisode? = nil,
         relink: (@MainActor () async -> URL?)? = nil
     ) async {
@@ -120,6 +123,8 @@ final class PlaybackCoordinator: NSObject {
         }
 
         configureAudioSession()
+        report(.stop)
+        self.resumeFraction = resumeFraction
         // Stop the old stream first, so its position can't be saved under the new title.
         tearDownObservers()
         player?.replaceCurrentItem(with: nil)
@@ -147,6 +152,16 @@ final class PlaybackCoordinator: NSObject {
         if mediaType != .live {
             startSubtitles()
         }
+    }
+
+    private var resumeFraction: Double?
+
+    /// Tells whoever is keeping watch history. Repeats and a stop with nothing started are dropped.
+    private func report(_ action: ScrobbleAction) {
+        guard action != lastScrobble, action == .start || lastScrobble != nil,
+              currentMediaType != .live, let channel = currentChannel, duration > 0 else { return }
+        lastScrobble = action == .stop ? nil : action
+        onScrobble?(action, channel, activeEpisode, currentTime / duration * 100)
     }
 
     /// One retry with a fresh link and a plain request; then say what the server sent.
@@ -210,7 +225,10 @@ final class PlaybackCoordinator: NSObject {
                 switch observedItem.status {
                 case .readyToPlay:
                     self.isBuffering = false
-                    if let resumeSeconds, resumeSeconds > 15, mediaType != .live {
+                    let length = observedItem.duration.seconds
+                    let elsewhere = self.resumeFraction.flatMap { length.isFinite ? $0 * length : nil }
+                    self.resumeFraction = nil
+                    if let resumeSeconds = resumeSeconds ?? elsewhere, resumeSeconds > 15, mediaType != .live {
                         let target = CMTime(seconds: resumeSeconds, preferredTimescale: 600)
                         await self.player?.seek(to: target)
                     }
@@ -229,6 +247,7 @@ final class PlaybackCoordinator: NSObject {
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 self.isPlaying = p.rate > 0
+                self.report(p.rate > 0 ? .start : .pause)
                 self.updateNowPlayingInfo()
             }
         }
@@ -254,6 +273,8 @@ final class PlaybackCoordinator: NSObject {
             let itemDuration = item.duration.seconds
             let newDuration = (itemDuration.isFinite && itemDuration > 0) ? itemDuration : 0
             if duration != newDuration { duration = newDuration }
+            // Playback usually starts before the length is known.
+            if lastScrobble == nil, player.rate > 0 { report(.start) }
         }
 
         if !subtitleCues.isEmpty {
@@ -406,6 +427,7 @@ final class PlaybackCoordinator: NSObject {
     }
 
     func stopAndClear() {
+        report(.stop)
         loadCount += 1
         if player?.currentItem != nil, let t = player?.currentTime().seconds, t.isFinite { persistProgress(at: t) }
         tearDownObservers()
