@@ -219,3 +219,22 @@ import Testing
     #expect(!HEVCRepackager.isHEVC(Data(repeating: 0, count: 1000)))
     #expect(!HEVCRepackager.isHEVC(Data()))
 }
+
+@Test func subtitlesThatFitTheVideoRankAboveMorePopularOnes() {
+    func row(_ id: String, end: String, downloads: String, extra: [String: String] = [:]) -> [String: Any] {
+        var row = ["IDSubtitleFile": id, "SubDownloadLink": "x", "SubFormat": "srt", "MovieName": "Inception",
+                   "SubLastTS": end, "SubDownloadsCnt": downloads, "SubSumCD": "1"]
+        row.merge(extra) { $1 }
+        return row
+    }
+    let ranked = SubtitleService.ranked(
+        [
+            row("othercut", end: "02:40:00", downloads: "900000"),
+            row("fits", end: "02:20:00", downloads: "10"),
+            row("popular", end: "02:20:00", downloads: "5000"),
+            row("forced", end: "02:20:00", downloads: "999999", extra: ["SubForeignPartsOnly": "1"]),
+        ],
+        title: "inception", language: "eng", duration: 8880, frameRate: nil
+    )
+    #expect(ranked.map(\.id) == ["popular", "fits", "othercut"])
+}

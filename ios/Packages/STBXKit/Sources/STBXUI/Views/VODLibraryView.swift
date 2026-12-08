@@ -12,6 +12,7 @@ public enum LibraryKind: String, CaseIterable, Identifiable {
 public struct VODLibraryView: View {
     @Bindable public var appState: STBXAppState
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.verticalSizeClass) private var heightClass
 
     @State private var kind: LibraryKind = .movies
     @State private var selectedLanguageCode: String = "all"
@@ -21,8 +22,8 @@ public struct VODLibraryView: View {
     }
 
     private var columns: [GridItem] {
-        let minWidth: CGFloat = sizeClass == .regular ? 156 : 108
-        return [GridItem(.adaptive(minimum: minWidth, maximum: 200), spacing: 14)]
+        let roomy = sizeClass == .regular && heightClass == .regular
+        return [GridItem(.adaptive(minimum: roomy ? 156 : 108, maximum: roomy ? 200 : 140), spacing: 14)]
     }
 
     private var isLoading: Bool {

@@ -254,6 +254,29 @@ public struct MediaRatings: Codable, Hashable, Sendable {
     }
 }
 
+/// The languages offered for online subtitles. `code` is what the service takes.
+public struct SubtitleLanguage: Identifiable, Hashable, Sendable {
+    public let code: String
+    public let name: String
+    let short: String
+    public var id: String { code }
+
+    public static let all = [
+        ("eng", "English", "en"), ("spa", "Spanish", "es"), ("fre", "French", "fr"), ("ger", "German", "de"),
+        ("ita", "Italian", "it"), ("por", "Portuguese", "pt"), ("hin", "Hindi", "hi"), ("tam", "Tamil", "ta"),
+        ("tel", "Telugu", "te"), ("mal", "Malayalam", "ml"), ("ara", "Arabic", "ar"), ("jpn", "Japanese", "ja"),
+        ("kor", "Korean", "ko")
+    ].map { SubtitleLanguage(code: $0.0, name: $0.1, short: $0.2) }
+
+    public static func named(_ code: String) -> String { all.first { $0.code == code }?.name ?? code }
+
+    /// Whether a track tagged `locale` ("en-US", "eng") is in this language.
+    public static func matches(_ code: String, locale: Locale?) -> Bool {
+        guard let tag = locale?.language.languageCode?.identifier else { return false }
+        return all.contains { $0.code == code && ($0.short == tag || $0.code == tag) }
+    }
+}
+
 public struct SubtitleResult: Identifiable, Codable, Hashable, Sendable {
     public let id: String
     public let fileName: String

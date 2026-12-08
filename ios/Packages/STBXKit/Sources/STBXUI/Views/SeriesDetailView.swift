@@ -17,6 +17,8 @@ public struct SeriesDetailView: View {
     @State private var uploads: [StalkerChannel] = []
     @State private var chosen: StalkerChannel?
 
+    @Environment(\.verticalSizeClass) private var heightClass
+
     public init(appState: STBXAppState, media: UnifiedMediaItem) {
         self.appState = appState
         self.media = media
@@ -180,11 +182,11 @@ public struct SeriesDetailView: View {
                 .overlay { Artwork(url: media.logo).blur(radius: 30).opacity(0.7) }
                 .overlay(alignment: .topTrailing) {
                     Artwork(url: media.logo)
-                        .frame(width: 108, height: 162)
+                        .frame(width: heightClass == .compact ? 96 : 108, height: heightClass == .compact ? 144 : 162)
                         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                         .padding(20)
                 }
-                .frame(height: 240)
+                .frame(height: heightClass == .compact ? 190 : 240)
                 
             LinearGradient(
                 colors: [.clear, appState.themeStore.canvasTone.backgroundColor],
@@ -209,7 +211,9 @@ public struct SeriesDetailView: View {
             }
             .padding(20)
         }
-        .clipped()
+        // Sideways the header can't reach the screen edges, so it becomes a card.
+        .clipShape(RoundedRectangle(cornerRadius: heightClass == .compact ? 18 : 0, style: .continuous))
+        .padding(.horizontal, heightClass == .compact ? 20 : 0)
     }
 
     /// Progress follows the show across versions: the latest mark for an episode wins.

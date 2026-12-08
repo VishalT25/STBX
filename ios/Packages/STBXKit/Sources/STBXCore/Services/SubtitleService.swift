@@ -146,14 +146,14 @@ public actor SubtitleService {
         return URLSession(configuration: config)
     }()
 
-    /// `language` is an ISO 639-2 code ("eng"). Episodes are matched by season and number,
-    /// so another episode's file can't be offered. Throws when the service can't be reached.
-    public func search(title: String, season: Int?, episode: Int?, language: String) async throws -> [SubtitleResult] {
-        let query = title
-            .replacingOccurrences(of: #"\([^)]*\)|\[[^\]]*\]"#, with: " ", options: .regularExpression)
-            .replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
-            .trimmingCharacters(in: .whitespaces)
-            .lowercased()
+    /// The files for one film or episode, best first. `language` is an ISO 639-2 code ("eng").
+    /// `duration` and `frameRate` describe the video, so files timed for another cut sink.
+    /// Throws when the service can't be reached.
+    public func search(
+        title: String, season: Int?, episode: Int?, language: String,
+        duration: Double? = nil, frameRate: Double? = nil
+    ) async throws -> [SubtitleResult] {
+        let query = Self.clean(title)
         var allowed = CharacterSet.urlPathAllowed
         allowed.remove("/")
         guard let encoded = query.addingPercentEncoding(withAllowedCharacters: allowed), !encoded.isEmpty else { return [] }
@@ -168,20 +168,58 @@ public actor SubtitleService {
 
         let data = try await fetch(url)
         let rows = (try JSONSerialization.jsonObject(with: data) as? [[String: Any]]) ?? []
-        let results = rows.compactMap { row -> SubtitleResult? in
+        return Self.ranked(rows, title: query, language: language, duration: duration, frameRate: frameRate)
+    }
+
+    static func clean(_ title: String) -> String {
+        title
+            .replacingOccurrences(of: #"\([^)]*\)|\[[^\]]*\]"#, with: " ", options: .regularExpression)
+            .replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
+            .trimmingCharacters(in: .whitespaces)
+            .lowercased()
+    }
+
+    /// Accuracy first (right film, ends where the video does, same frame rate), then how much
+    /// people trust it. Files that can't work (forced-only, split in parts, reported bad) are dropped.
+    static func ranked(
+        _ rows: [[String: Any]], title: String, language: String, duration: Double?, frameRate: Double?
+    ) -> [SubtitleResult] {
+        let scored = rows.compactMap { row -> (key: [Double], result: SubtitleResult)? in
+            func text(_ key: String) -> String { (row[key] as? String) ?? "" }
+            func number(_ key: String) -> Double { Double(text(key)) ?? 0 }
+            func flag(_ truth: Bool) -> Double { truth ? 1 : 0 }
+
             guard let id = row["IDSubtitleFile"] as? String,
                   let link = row["SubDownloadLink"] as? String,
-                  ["srt", "vtt"].contains((row["SubFormat"] as? String)?.lowercased() ?? "srt") else { return nil }
-            return SubtitleResult(
+                  ["srt", "vtt", ""].contains(text("SubFormat").lowercased()),
+                  text("SubForeignPartsOnly") != "1", text("SubBad") != "1", number("SubSumCD") <= 1 else { return nil }
+
+            let end = text("SubLastTS").split(separator: ":").reduce(0) { $0 * 60 + (Double($1) ?? 0) }
+            // Dialogue stops before the credits do, never after the video.
+            let fits = duration.map { end > $0 * 0.75 && end < $0 + 30 } ?? true
+            let rate = number("MovieFPS")
+            let sameRate = frameRate.map { rate == 0 || abs(rate - $0) < 0.5 } ?? true
+            let trust = log10(number("SubDownloadsCnt") + 1)
+                + flag(text("SubFromTrusted") == "1") + number("SubRating") / 10
+
+            let result = SubtitleResult(
                 id: id,
                 fileName: (row["SubFileName"] as? String) ?? "Subtitles",
                 languageName: (row["LanguageName"] as? String) ?? language,
                 languageCode: language,
                 downloadURL: link,
-                downloadCount: Int((row["SubDownloadsCnt"] as? String) ?? "") ?? 0
+                downloadCount: Int(number("SubDownloadsCnt"))
             )
+            let key = [
+                flag(clean(text("MovieName")) == title || !text("SeriesSeason").isEmpty && text("SeriesSeason") != "0"),
+                flag(fits), flag(sameRate),
+                flag(text("SubAutoTranslation") != "1"),
+                flag(text("SubHearingImpaired") != "1"),
+                trust
+            ]
+            return (key, result)
         }
-        return Array(results.sorted { $0.downloadCount > $1.downloadCount }.prefix(15))
+        return scored.sorted { $1.key.lexicographicallyPrecedes($0.key) }.prefix(15).map(\.result)
     }
 
     public func downloadCues(from link: String) async throws -> [SubtitleCue] {

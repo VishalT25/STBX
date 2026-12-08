@@ -8,6 +8,7 @@ public struct CinemaPlayerView: View {
     @Bindable public var appState: STBXAppState
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.verticalSizeClass) private var heightClass
 
     @State private var showControls: Bool = true
     @State private var hideTask: Task<Void, Never>?
@@ -188,7 +189,8 @@ public struct CinemaPlayerView: View {
                 Spacer()
                 bottomBar
             }
-            .frame(maxWidth: 720)
+            // Sideways, the title and scrubber use the whole width.
+            .frame(maxWidth: heightClass == .compact ? .infinity : 720)
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
 
@@ -442,109 +444,61 @@ public struct CinemaPlayerView: View {
 }
 
 public struct SubtitleCustomizerSheet: View {
-    private static let languages = [
-        ("eng", "English"), ("spa", "Spanish"), ("fre", "French"), ("ger", "German"), ("ita", "Italian"),
-        ("por", "Portuguese"), ("hin", "Hindi"), ("tam", "Tamil"), ("tel", "Telugu"), ("mal", "Malayalam"),
-        ("ara", "Arabic"), ("jpn", "Japanese"), ("kor", "Korean")
-    ]
-
-    private enum Search {
-        case loading
-        case found([SubtitleResult])
-        case failed(String)
-    }
-
     @Bindable public var playback: PlaybackCoordinator
     @Environment(\.dismiss) private var dismiss
-    @State private var language: String
-    @State private var search = Search.loading
-    @State private var attempt = 0
     @State private var isImporting = false
 
     public init(playback: PlaybackCoordinator) {
         self.playback = playback
-        _language = State(initialValue: playback.preferredSubtitleLanguage ?? "eng")
     }
+
+    private var language: String { playback.preferredSubtitleLanguage ?? "eng" }
+
+    private var isOff: Bool { playback.subtitles == .off && playback.selectedEmbedded == nil }
 
     public var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    choice("Off", selected: playback.subtitles == .off && playback.selectedEmbedded == nil) {
-                        playback.turnOffSubtitles()
-                    }
-                    switch playback.subtitles {
-                    case .off: EmptyView()
-                    case .loading: HStack { Text("Loading subtitles"); Spacer(); ProgressView() }
-                    case .on(let name): choice(name, selected: true) {}
-                    case .failed(let reason): Label(reason, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
-                    }
-                }
-
-                if !playback.embeddedSubtitles.isEmpty {
-                    Section("In This Video") {
-                        ForEach(playback.embeddedSubtitles, id: \.self) { option in
-                            choice(option.displayName, selected: playback.selectedEmbedded == option) {
-                                playback.selectEmbedded(option)
-                            }
+                    choice("Off", selected: isOff) { playback.turnOffSubtitles() }
+                    ForEach(playback.embeddedSubtitles, id: \.self) { option in
+                        choice(option.displayName, selected: playback.selectedEmbedded == option) {
+                            playback.chooseEmbedded(option)
                         }
                     }
+                    online
+                    Picker("Language", selection: Binding(
+                        get: { language },
+                        set: { playback.useOnlineSubtitles(language: $0) }
+                    )) {
+                        ForEach(SubtitleLanguage.all) { Text($0.name).tag($0.code) }
+                    }
+                } footer: {
+                    if case .failed(let reason) = playback.subtitles { Text(reason) }
                 }
 
-                Section("Online") {
-                    Picker("Language", selection: $language) {
-                        ForEach(Self.languages, id: \.0) { Text($0.1).tag($0.0) }
-                    }
-                    switch search {
-                    case .loading:
-                        ProgressView().frame(maxWidth: .infinity)
-                    case .failed(let reason):
-                        Text(reason).foregroundStyle(.secondary)
-                        Button("Try Again") { attempt += 1 }
-                    case .found(let results) where results.isEmpty:
-                        Text("No subtitles in this language for this title.").foregroundStyle(.secondary)
-                    case .found(let results):
-                        ForEach(results) { result in
-                            choice(result.fileName, selected: playback.subtitles == .on(result.fileName)) {
-                                playback.useSubtitles(result)
+                if case .on = playback.subtitles {
+                    Section("Not Quite Right?") {
+                        if playback.onlineMatches.count > 1 {
+                            Button {
+                                playback.tryNextSubtitles()
+                            } label: {
+                                LabeledContent("Try Another", value: "\(playback.matchIndex + 1) of \(playback.onlineMatches.count)")
                             }
+                        }
+                        Stepper {
+                            LabeledContent("Delay", value: String(format: "%+.1f s", 0 - playback.subtitleStyle.syncOffsetSec))
+                        } onIncrement: {
+                            playback.subtitleStyle.syncOffsetSec -= 0.5
+                        } onDecrement: {
+                            playback.subtitleStyle.syncOffsetSec += 0.5
                         }
                     }
                 }
 
                 Section {
-                    Button("Choose a File", systemImage: "folder") { isImporting = true }
-                } footer: {
-                    Text("SRT or VTT.")
-                }
-
-                Section {
-                    Stepper {
-                        LabeledContent("Offset", value: String(format: "%+.1f s", -playback.subtitleStyle.syncOffsetSec))
-                    } onIncrement: {
-                        playback.subtitleStyle.syncOffsetSec -= 0.5
-                    } onDecrement: {
-                        playback.subtitleStyle.syncOffsetSec += 0.5
-                    }
-                } header: {
-                    Text("Timing")
-                } footer: {
-                    Text("Plus shows subtitles later, minus earlier.")
-                }
-
-                Section("Appearance") {
-                    Picker("Text Color", selection: $playback.subtitleStyle.color) {
-                        ForEach(SubtitleStyle.ColorPreset.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
-                    }
-                    Picker("Size", selection: $playback.subtitleStyle.size) {
-                        ForEach(SubtitleStyle.SizePreset.allCases, id: \.self) { Text($0.rawValue.uppercased()).tag($0) }
-                    }
-                    Picker("Position", selection: $playback.subtitleStyle.position) {
-                        ForEach(SubtitleStyle.PositionPreset.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
-                    }
-                    Picker("Background", selection: $playback.subtitleStyle.background) {
-                        ForEach(SubtitleStyle.BackgroundPreset.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
-                    }
+                    NavigationLink("Appearance") { appearance }
+                    Button("Open a Subtitle File") { isImporting = true }
                 }
             }
             .navigationTitle("Subtitles")
@@ -558,27 +512,47 @@ public struct SubtitleCustomizerSheet: View {
             ) { result in
                 if case .success(let url) = result { playback.useSubtitles(file: url) }
             }
-            .task(id: "\(language)-\(attempt)") { await runSearch() }
         }
     }
 
-    private func runSearch() async {
-        search = .loading
-        let query = playback.subtitleQuery
-        do {
-            let results = try await SubtitleService.shared.search(
-                title: query.title, season: query.season, episode: query.episode, language: language
-            )
-            if !Task.isCancelled { search = .found(results) }
-        } catch {
-            if !Task.isCancelled { search = .failed(error.localizedDescription) }
+    /// One row for the viewer's language: tap, and the best match loads.
+    @ViewBuilder
+    private var online: some View {
+        let name = SubtitleLanguage.named(language)
+        switch playback.subtitles {
+        case .loading:
+            LabeledContent("Finding subtitles") { ProgressView() }
+        case .on(let current):
+            choice(current, selected: true) {}
+        case .off, .failed:
+            choice(playback.embeddedSubtitles.isEmpty ? name : "\(name) (online)", selected: false) {
+                playback.useOnlineSubtitles(language: language)
+            }
         }
+    }
+
+    private var appearance: some View {
+        Form {
+            Picker("Text Color", selection: $playback.subtitleStyle.color) {
+                ForEach(SubtitleStyle.ColorPreset.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
+            }
+            Picker("Size", selection: $playback.subtitleStyle.size) {
+                ForEach(SubtitleStyle.SizePreset.allCases, id: \.self) { Text($0.rawValue.uppercased()).tag($0) }
+            }
+            Picker("Position", selection: $playback.subtitleStyle.position) {
+                ForEach(SubtitleStyle.PositionPreset.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
+            }
+            Picker("Background", selection: $playback.subtitleStyle.background) {
+                ForEach(SubtitleStyle.BackgroundPreset.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
+            }
+        }
+        .navigationTitle("Appearance")
     }
 
     private func choice(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack {
-                Text(title).foregroundStyle(.primary).lineLimit(2)
+                Text(title).foregroundStyle(Color.primary)
                 Spacer()
                 if selected { Image(systemName: "checkmark").fontWeight(.semibold) }
             }

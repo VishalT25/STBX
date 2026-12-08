@@ -32,6 +32,9 @@ public final class PlaybackCoordinator: NSObject {
     @ObservationIgnored public var isTelemetryVisible = false
     public private(set) var subtitles = SubtitleState.off
     public private(set) var embeddedSubtitles: [AVMediaSelectionOption] = []
+    /// Ranked online files for the current language, and which one is showing.
+    public private(set) var onlineMatches: [SubtitleResult] = []
+    public private(set) var matchIndex = 0
     public private(set) var selectedEmbedded: AVMediaSelectionOption?
     @ObservationIgnored private var subtitleCues: [SubtitleCue] = []
     @ObservationIgnored private var subtitleTask: Task<Void, Never>?
@@ -107,6 +110,10 @@ public final class PlaybackCoordinator: NSObject {
         isBuffering = true
         activeSubtitleText = ""
         resetSubtitles()
+        duration = 0
+        embeddedSubtitles = []
+        selectedEmbedded = nil
+        subtitleStyle.syncOffsetSec = 0
         upNextEpisode = nil
         upNextCountdownSeconds = nil
         upNextTask?.cancel()
@@ -115,8 +122,7 @@ public final class PlaybackCoordinator: NSObject {
         guard load == loadCount else { return }   // something else was picked meanwhile
         setupPlayer(with: playURL, mediaType: mediaType, resumeSeconds: resumeSeconds)
         if mediaType != .live {
-            loadEmbeddedSubtitles()
-            if let language = preferredSubtitleLanguage { findSubtitles(language: language) }
+            startSubtitles()
         }
     }
 
@@ -468,9 +474,40 @@ public final class PlaybackCoordinator: NSObject {
         selectEmbedded(nil)
     }
 
-    public func useSubtitles(_ result: SubtitleResult) {
-        preferredSubtitleLanguage = result.languageCode
-        apply(name: result.fileName) { try await SubtitleService.shared.downloadCues(from: result.downloadURL) }
+    /// Loads the best online match in `language`; the viewer never has to read file names.
+    public func useOnlineSubtitles(language: String) {
+        preferredSubtitleLanguage = language
+        let query = subtitleQuery
+        apply(name: SubtitleLanguage.named(language)) { [weak self] in
+            // The video's length is what tells the right cut from the wrong one.
+            for _ in 0..<40 where (self?.duration ?? 0) <= 0 {
+                try await Task.sleep(for: .milliseconds(250))
+            }
+            let track = self?.player?.currentItem?.tracks.map { Double($0.currentVideoFrameRate) }.max()
+            let matches = try await SubtitleService.shared.search(
+                title: query.title, season: query.season, episode: query.episode, language: language,
+                duration: self?.duration, frameRate: track.flatMap { $0 > 0 ? $0 : nil }
+            )
+            try Task.checkCancellation()
+            guard !matches.isEmpty else {
+                throw StalkerError.notFound("No \(SubtitleLanguage.named(language)) subtitles found for this title.")
+            }
+            self?.onlineMatches = matches
+            return try await SubtitleService.shared.downloadCues(from: matches[0].downloadURL)
+        }
+    }
+
+    /// The next best file, for when this one is out of step.
+    public func tryNextSubtitles() {
+        guard onlineMatches.count > 1, let language = preferredSubtitleLanguage else { return }
+        let matches = onlineMatches
+        let next = (matchIndex + 1) % matches.count
+        subtitleStyle.syncOffsetSec = 0
+        apply(name: SubtitleLanguage.named(language)) { [weak self] in
+            self?.onlineMatches = matches
+            self?.matchIndex = next
+            return try await SubtitleService.shared.downloadCues(from: matches[next].downloadURL)
+        }
     }
 
     /// A subtitle file the viewer picked from Files.
@@ -484,7 +521,15 @@ public final class PlaybackCoordinator: NSObject {
         }
     }
 
-    public func selectEmbedded(_ option: AVMediaSelectionOption?) {
+    /// The viewer's pick of a track inside the video.
+    public func chooseEmbedded(_ option: AVMediaSelectionOption) {
+        if let language = SubtitleLanguage.all.first(where: { SubtitleLanguage.matches($0.code, locale: option.locale) }) {
+            preferredSubtitleLanguage = language.code
+        }
+        selectEmbedded(option)
+    }
+
+    private func selectEmbedded(_ option: AVMediaSelectionOption?) {
         if option != nil { resetSubtitles() }
         selectedEmbedded = option
         guard let item = player?.currentItem else { return }
@@ -494,18 +539,8 @@ public final class PlaybackCoordinator: NSObject {
         }
     }
 
-    private func findSubtitles(language: String) {
-        let query = subtitleQuery
-        apply(name: nil) {
-            guard let best = try await SubtitleService.shared.search(
-                title: query.title, season: query.season, episode: query.episode, language: language
-            ).first else { throw StalkerError.notFound("No subtitles found for this title.") }
-            return try await SubtitleService.shared.downloadCues(from: best.downloadURL)
-        }
-    }
-
     /// Every load goes through here, so a newer choice (or a new video) cancels the older one.
-    private func apply(name: String?, load: @escaping @Sendable () async throws -> [SubtitleCue]) {
+    private func apply(name: String, load: @escaping @MainActor () async throws -> [SubtitleCue]) {
         resetSubtitles()
         selectEmbedded(nil)
         subtitles = .loading
@@ -514,7 +549,7 @@ public final class PlaybackCoordinator: NSObject {
                 let cues = try await load()
                 guard !Task.isCancelled else { return }
                 subtitleCues = cues
-                subtitles = .on(name ?? "Online subtitles")
+                subtitles = .on(name)
             } catch {
                 guard !Task.isCancelled else { return }
                 subtitles = .failed(error.localizedDescription)
@@ -525,17 +560,27 @@ public final class PlaybackCoordinator: NSObject {
     private func resetSubtitles() {
         subtitleTask?.cancel()
         subtitleCues = []
+        onlineMatches = []
+        matchIndex = 0
         activeSubtitleText = ""
         subtitles = .off
     }
 
-    private func loadEmbeddedSubtitles() {
-        embeddedSubtitles = []
-        selectedEmbedded = nil
+    /// Lists the tracks inside the video, then turns subtitles on in the viewer's language if they
+    /// had them on: from the video when it has that language, otherwise online.
+    private func startSubtitles() {
         guard let item = player?.currentItem else { return }
+        let load = loadCount
         Task {
             let group = try? await item.asset.loadMediaSelectionGroup(for: .legible)
-            if player?.currentItem === item { embeddedSubtitles = group?.options ?? [] }
+            guard load == loadCount else { return }
+            embeddedSubtitles = group?.options ?? []
+            guard let language = preferredSubtitleLanguage, subtitles == .off else { return }
+            if let own = embeddedSubtitles.first(where: { SubtitleLanguage.matches(language, locale: $0.locale) }) {
+                selectEmbedded(own)
+            } else {
+                useOnlineSubtitles(language: language)
+            }
         }
     }
 }

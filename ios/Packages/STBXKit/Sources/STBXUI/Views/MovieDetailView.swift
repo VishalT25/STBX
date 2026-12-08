@@ -51,6 +51,8 @@ public struct MovieDetailView: View {
     @State private var chosenID: String?
     @State private var isFindingVersions = false
 
+    @Environment(\.verticalSizeClass) private var heightClass
+
     public init(appState: STBXAppState, media: UnifiedMediaItem, initialEditionIndex: Int = 0) {
         self.appState = appState
         self.media = media
@@ -136,11 +138,11 @@ public struct MovieDetailView: View {
                         .overlay { Artwork(url: media.logo).blur(radius: 30).opacity(0.7) }
                         .overlay(alignment: .topTrailing) {
                             Artwork(url: media.logo)
-                                .frame(width: 108, height: 162)
+                                .frame(width: heightClass == .compact ? 96 : 108, height: heightClass == .compact ? 144 : 162)
                                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                                 .padding(20)
                         }
-                        .frame(height: 280)
+                        .frame(height: heightClass == .compact ? 190 : 280)
                         
                     LinearGradient(
                         colors: [.clear, appState.themeStore.canvasTone.backgroundColor],
@@ -163,7 +165,9 @@ public struct MovieDetailView: View {
                     }
                     .padding(20)
                 }
-                .clipped()
+                // Sideways the header can't reach the screen edges, so it becomes a card.
+                .clipShape(RoundedRectangle(cornerRadius: heightClass == .compact ? 18 : 0, style: .continuous))
+                .padding(.horizontal, heightClass == .compact ? 20 : 0)
 
                 VStack(alignment: .leading, spacing: 18) {
                     STBXGlassContainer(spacing: 12) {

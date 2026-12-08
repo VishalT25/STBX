@@ -5,6 +5,7 @@ import UIKit
 /// layer inside the button, under its icon, so the system glass shows through it and it shrinks
 /// with the button. (A second glass view here tore apart while the bar collapsed.)
 /// Found by view class name; if a future iOS renames it, the button is simply untinted.
+@available(iOS 26.0, *)
 struct SearchGlassTint: UIViewRepresentable {
     let color: UIColor
     let trigger: STBXTab
@@ -42,7 +43,8 @@ struct SearchGlassTint: UIViewRepresentable {
                 return new
             }()
             layer.backgroundColor = color
-            layer.layer.cornerRadius = view.bounds.height / 2
+            // Stays round when the bar is resized, as on rotation.
+            layer.cornerConfiguration = .capsule()
             applied = true
         }
         for subview in view.subviews where subview.tag != tag {

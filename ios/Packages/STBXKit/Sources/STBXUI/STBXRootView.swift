@@ -141,7 +141,9 @@ public struct STBXRootView: View {
                 }
             }
 
-            if sizeClass == .regular {
+            // The sidebar is an iPad thing: a large iPhone turned sideways is also "regular" width,
+            // and would put these in its tab bar.
+            if UIDevice.current.userInterfaceIdiom == .pad && sizeClass == .regular {
                 TabSection("Live Categories") {
                     ForEach(appState.liveGenres) { genre in
                         Tab(genre.title, systemImage: "folder", value: STBXTab.genre(genre.id)) {
@@ -157,7 +159,7 @@ public struct STBXRootView: View {
         }
         .tabViewStyle(.sidebarAdaptable)
         .background {
-            if #available(iOS 26.0, *), sizeClass == .compact {
+            if #available(iOS 26.0, *), UIDevice.current.userInterfaceIdiom == .phone {
                 // Re-applied when the theme or tab changes.
                 SearchGlassTint(color: UIColor(appState.themeStore.accentColor.mix(with: .white, by: 0.2)), trigger: appState.selectedTab)
             }

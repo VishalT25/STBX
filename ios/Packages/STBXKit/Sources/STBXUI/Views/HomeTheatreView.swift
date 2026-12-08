@@ -4,7 +4,11 @@ import SwiftUI
 
 public struct HomeTheatreView: View {
     @Bindable public var appState: STBXAppState
-    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.horizontalSizeClass) private var widthClass
+    @Environment(\.verticalSizeClass) private var heightClass
+
+    /// Roomy in both directions: an iPad, not a phone turned sideways.
+    private var sizeClass: UserInterfaceSizeClass? { heightClass == .compact ? .compact : widthClass }
 
     public init(appState: STBXAppState) {
         self.appState = appState
@@ -85,7 +89,7 @@ public struct HomeTheatreView: View {
                     .frame(width: 120, height: 90)
                     .padding(24)
             }
-            .frame(height: sizeClass == .regular ? 380 : 300)
+            .frame(height: heightClass == .compact ? 210 : sizeClass == .regular ? 380 : 300)
             
             LinearGradient(
                 colors: [.clear, appState.themeStore.canvasTone.backgroundColor.opacity(0.92)],
