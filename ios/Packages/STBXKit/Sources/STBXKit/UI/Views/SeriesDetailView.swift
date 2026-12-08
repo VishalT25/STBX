@@ -188,7 +188,7 @@ struct SeriesDetailView: View {
                         .padding(20)
                 }
                 .frame(height: heightClass == .compact ? 190 : 240)
-                
+
             LinearGradient(
                 colors: [.clear, appState.themeStore.canvasTone.backgroundColor],
                 startPoint: .top,

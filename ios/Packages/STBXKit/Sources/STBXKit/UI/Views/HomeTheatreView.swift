@@ -83,7 +83,7 @@ struct HomeTheatreView: View {
                     .padding(24)
             }
             .frame(height: heightClass == .compact ? 210 : sizeClass == .regular ? 380 : 300)
-            
+
             LinearGradient(
                 colors: [.clear, appState.themeStore.canvasTone.backgroundColor.opacity(0.92)],
                 startPoint: .top,

@@ -3,12 +3,12 @@ import Foundation
 struct PortalRequestConfig: Sendable, Hashable {
     let portalURL: String
     let macAddress: String
-    var serialNumber: String? = nil
-    var deviceId: String? = nil
-    var deviceId2: String? = nil
-    var signature: String? = nil
-    var hwVersion: String? = nil
-    var stbType: String? = nil
+    var serialNumber: String?
+    var deviceId: String?
+    var deviceId2: String?
+    var signature: String?
+    var hwVersion: String?
+    var stbType: String?
     var sendHWInfo: Bool = false
     var allowInsecureTLS: Bool = false
     var autoRefreshExpiredSession: Bool = true

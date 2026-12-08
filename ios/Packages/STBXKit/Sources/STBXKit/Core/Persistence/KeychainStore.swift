@@ -3,10 +3,10 @@ import Security
 
 struct PortalSecretIdentity: Codable, Sendable, Equatable {
     var macAddress: String
-    var serialNumber: String? = nil
-    var deviceId: String? = nil
-    var deviceId2: String? = nil
-    var signature: String? = nil
+    var serialNumber: String?
+    var deviceId: String?
+    var deviceId2: String?
+    var signature: String?
 }
 
 enum KeychainStore {

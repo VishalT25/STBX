@@ -28,8 +28,6 @@ struct PlayerTelemetry: Sendable, Equatable {
     var droppedFrames: Int = 0
     var liveLagSec: Double = 0
     var engineLabel: String = "AVPlayer"
-
-    init() {}
 }
 
 enum SubtitleState: Equatable, Sendable {

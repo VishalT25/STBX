@@ -138,7 +138,7 @@ struct MovieDetailView: View {
                                 .padding(20)
                         }
                         .frame(height: heightClass == .compact ? 190 : 280)
-                        
+
                     LinearGradient(
                         colors: [.clear, appState.themeStore.canvasTone.backgroundColor],
                         startPoint: .top,

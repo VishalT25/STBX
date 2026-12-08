@@ -45,10 +45,10 @@ struct StalkerEPGProgram: Identifiable, Codable, Hashable, Sendable {
     let id: String
     let chId: String
     let name: String
-    var descr: String? = nil
+    var descr: String?
     let startTimestamp: TimeInterval
     let stopTimestamp: TimeInterval
-    var category: String? = nil
+    var category: String?
 
     var progress: Double {
         let now = Date().timeIntervalSince1970
@@ -71,18 +71,18 @@ struct StalkerEPGProgram: Identifiable, Codable, Hashable, Sendable {
 struct StalkerChannel: Identifiable, Codable, Hashable, Sendable {
     let id: String
     let name: String
-    var number: String? = nil
-    var logo: String? = nil
+    var number: String?
+    var logo: String?
     fileprivate(set) var cmd: String
-    var tvGenreId: String? = nil
+    var tvGenreId: String?
     var hd: Bool = false
-    var curPlaying: String? = nil
+    var curPlaying: String?
     var epg: [StalkerEPGProgram] = []
     var isSeries: Bool = false
-    var year: String? = nil
-    var description: String? = nil
-    var ratingImdb: String? = nil
-    var genresStr: String? = nil
+    var year: String?
+    var description: String?
+    var ratingImdb: String?
+    var genresStr: String?
 }
 
 /// One playable file of a movie: a portal often holds several uploads of the same title.
@@ -120,11 +120,11 @@ struct StalkerSeriesEpisode: Identifiable, Codable, Hashable, Sendable {
     let seasonNumber: Int
     let name: String
     let cmd: String
-    var thumbnail: String? = nil
-    var durationSeconds: Int? = nil
-    var ratingImdb: Double? = nil
+    var thumbnail: String?
+    var durationSeconds: Int?
+    var ratingImdb: Double?
     /// The portal's season container id. Needed to look up the episode's playable file.
-    var seasonId: String? = nil
+    var seasonId: String?
 }
 
 struct StalkerSeriesSeason: Identifiable, Codable, Hashable, Sendable {
@@ -137,11 +137,11 @@ struct StalkerSeriesSeason: Identifiable, Codable, Hashable, Sendable {
 struct ConnectionDiagnostic: Codable, Sendable {
     let success: Bool
     let latencyMs: Int
-    var endpoint: String? = nil
+    var endpoint: String?
     var channelCount: Int = 0
-    var tariffName: String? = nil
-    var expiryDate: String? = nil
-    var error: String? = nil
+    var tariffName: String?
+    var expiryDate: String?
+    var error: String?
 }
 
 struct MediaRatings: Codable, Hashable, Sendable {

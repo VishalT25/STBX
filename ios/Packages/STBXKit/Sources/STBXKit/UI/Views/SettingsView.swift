@@ -408,7 +408,7 @@ struct PortalEditorView: View {
         loaded = true
     }
 
-    private func test() async {
+    func test() async {
         isTesting = true
         diagnostic = await StalkerClient.shared.testConnection(config: draft.requestConfig)
         isTesting = false
