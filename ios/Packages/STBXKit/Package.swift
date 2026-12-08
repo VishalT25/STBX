@@ -7,29 +7,11 @@ let package = Package(
         .iOS(.v18)
     ],
     products: [
-        .library(name: "STBXCore", targets: ["STBXCore"]),
-        .library(name: "STBXPlayer", targets: ["STBXPlayer"]),
-        .library(name: "STBXUI", targets: ["STBXUI"])
+        .library(name: "STBXKit", targets: ["STBXKit"])
     ],
     targets: [
         .target(name: "CMiniMP3"),
-        .target(
-            name: "STBXCore",
-            dependencies: ["CMiniMP3"]
-        ),
-        .target(
-            name: "STBXPlayer",
-            dependencies: ["STBXCore"]
-        ),
-        .target(
-            name: "STBXUI",
-            dependencies: ["STBXCore", "STBXPlayer"],
-            resources: [.process("Resources")]
-        ),
-        .testTarget(
-            name: "STBXCoreTests",
-            dependencies: ["STBXCore"],
-            resources: [.copy("Fixtures")]
-        )
+        .target(name: "STBXKit", dependencies: ["CMiniMP3"], resources: [.process("UI/Resources")]),
+        .testTarget(name: "STBXKitTests", dependencies: ["STBXKit"], resources: [.copy("Fixtures")])
     ]
 )

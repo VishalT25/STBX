@@ -41,8 +41,3 @@ targets:
         GENERATE_INFOPLIST_FILE: NO
     dependencies:
       - package: STBXKit
-        product: STBXCore
-      - package: STBXKit
-        product: STBXPlayer
-      - package: STBXKit
-        product: STBXUI

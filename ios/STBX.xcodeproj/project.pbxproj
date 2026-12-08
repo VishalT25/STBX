@@ -7,11 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		1784040461FD6EE30DBDDD7A /* STBXUI in Frameworks */ = {isa = PBXBuildFile; productRef = 15936B07522981732CAC63AC /* STBXUI */; };
-		17D6DF8BB6A2DCC1B30E1BDF /* STBXPlayer in Frameworks */ = {isa = PBXBuildFile; productRef = 551337413F096C2893E782B3 /* STBXPlayer */; };
 		5D514A54C2F3DD4131B53E2C /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 4E8F48B7D5AEDDD8ADB8E5F6 /* PrivacyInfo.xcprivacy */; };
 		95531A81468CFC5E9A3164BA /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = EE0A7E78E7361130682971FE /* Assets.xcassets */; };
-		9ABC1DDA257C1CA99B43A9F3 /* STBXCore in Frameworks */ = {isa = PBXBuildFile; productRef = 5E0229E95A360FD21A298D9D /* STBXCore */; };
+		9ABC1DDA257C1CA99B43A9F3 /* STBXKit in Frameworks */ = {isa = PBXBuildFile; productRef = 27E8DBE421E57D09FF33F7AF /* STBXKit */; };
 		E470F6EB72022DA21D9F64F4 /* STBXApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 077AFD560E661473577E8CCE /* STBXApp.swift */; };
 /* End PBXBuildFile section */
 
@@ -30,9 +28,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				9ABC1DDA257C1CA99B43A9F3 /* STBXCore in Frameworks */,
-				17D6DF8BB6A2DCC1B30E1BDF /* STBXPlayer in Frameworks */,
-				1784040461FD6EE30DBDDD7A /* STBXUI in Frameworks */,
+				9ABC1DDA257C1CA99B43A9F3 /* STBXKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -102,9 +98,7 @@
 			);
 			name = STBX;
 			packageProductDependencies = (
-				5E0229E95A360FD21A298D9D /* STBXCore */,
-				551337413F096C2893E782B3 /* STBXPlayer */,
-				15936B07522981732CAC63AC /* STBXUI */,
+				27E8DBE421E57D09FF33F7AF /* STBXKit */,
 			);
 			productName = STBX;
 			productReference = A5F7D89B9CDEE2F312EB98AF /* STBX.app */;
@@ -375,17 +369,9 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		15936B07522981732CAC63AC /* STBXUI */ = {
+		27E8DBE421E57D09FF33F7AF /* STBXKit */ = {
 			isa = XCSwiftPackageProductDependency;
-			productName = STBXUI;
-		};
-		551337413F096C2893E782B3 /* STBXPlayer */ = {
-			isa = XCSwiftPackageProductDependency;
-			productName = STBXPlayer;
-		};
-		5E0229E95A360FD21A298D9D /* STBXCore */ = {
-			isa = XCSwiftPackageProductDependency;
-			productName = STBXCore;
+			productName = STBXKit;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
