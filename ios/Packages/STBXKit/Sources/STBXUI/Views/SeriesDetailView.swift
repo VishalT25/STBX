@@ -136,6 +136,8 @@ public struct SeriesDetailView: View {
                         }
                     }
                 }
+                // A readable column on iPad, not buttons a screen wide.
+                .frame(maxWidth: 720, alignment: .leading)
                 .padding(.horizontal, 20)
                 .padding(.bottom, 32)
             }

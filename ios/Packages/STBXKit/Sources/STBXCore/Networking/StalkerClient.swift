@@ -23,7 +23,7 @@ public struct PortalRequestConfig: Sendable, Hashable {
         hwVersion: String? = nil,
         stbType: String? = nil,
         sendHWInfo: Bool = false,
-        allowInsecureTLS: Bool = true,
+        allowInsecureTLS: Bool = false,
         autoRefreshExpiredSession: Bool = true
     ) {
         self.portalURL = portalURL

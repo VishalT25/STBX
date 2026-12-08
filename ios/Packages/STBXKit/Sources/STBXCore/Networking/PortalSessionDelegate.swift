@@ -5,7 +5,7 @@ import os
 /// and redirected CDN edge hosts. (URLSession already carries custom headers across redirects.)
 public final class PortalSessionDelegate: NSObject, URLSessionTaskDelegate, URLSessionDelegate, @unchecked Sendable {
     private let trustedHosts = OSAllocatedUnfairLock<Set<String>>(initialState: [])
-    private let allowUntrustedTLS = OSAllocatedUnfairLock<Bool>(initialState: true)
+    private let allowUntrustedTLS = OSAllocatedUnfairLock<Bool>(initialState: false)
 
     public override init() {
         super.init()

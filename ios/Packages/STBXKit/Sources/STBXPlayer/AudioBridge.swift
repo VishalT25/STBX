@@ -5,8 +5,9 @@ import STBXCore
 /// Serves a stream to Apple's player with its faults fixed on the fly, for streams it would
 /// otherwise reject, freeze on or play without a picture: MPEG audio is converted, misordered
 /// H.264 setup is put right, and HEVC in transport streams is rewrapped as fragmented MP4.
-/// Apple's player only takes HLS over HTTP, so this is a loopback server: `127.0.0.1` only,
-/// behind a random path, started the first time it is needed.
+/// Apple's player only takes HLS over HTTP, so this is a small server behind a random path,
+/// started the first time it is needed. It answers only this device, except during AirPlay,
+/// when the Apple TV fetches the video itself.
 actor AudioBridge {
     static let shared = AudioBridge()
 
@@ -24,6 +25,7 @@ actor AudioBridge {
     private let token = UUID().uuidString
     private var listener: NWListener?
     private var port: UInt16 = 0
+    private var sharesOnNetwork = false
     /// Keyed by the id in the path. More than one, so a preview can't take over a paused movie.
     private var streams: [String: Stream] = [:]
     private var order: [String] = []
@@ -60,6 +62,31 @@ actor AudioBridge {
         if order.count > 3 { streams[order.removeFirst()] = nil }
         let entry = source.master == nil ? "video.m3u8" : "master.m3u8"
         return URL(string: "http://127.0.0.1:\(port)/\(token)/\(id)/\(entry)")!
+    }
+
+    /// The address to play a local `url` at: this device's network address while AirPlaying,
+    /// so the Apple TV can reach it, and loopback otherwise.
+    func address(of url: URL, forAirPlay: Bool) -> URL {
+        let host = forAirPlay ? Self.wifiAddress() : nil
+        sharesOnNetwork = host != nil
+        var parts = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        parts?.host = host ?? "127.0.0.1"
+        return parts?.url ?? url
+    }
+
+    private static func wifiAddress() -> String? {
+        var list: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&list) == 0 else { return nil }
+        defer { freeifaddrs(list) }
+        for interface in sequence(first: list, next: { $0?.pointee.ifa_next }) {
+            guard let entry = interface?.pointee, let address = entry.ifa_addr,
+                  address.pointee.sa_family == UInt8(AF_INET), String(cString: entry.ifa_name) == "en0" else { continue }
+            var name = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+            guard getnameinfo(address, socklen_t(address.pointee.sa_len), &name, socklen_t(name.count),
+                              nil, 0, NI_NUMERICHOST) == 0 else { continue }
+            return String(decoding: name.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
+        }
+        return nil
     }
 
     // MARK: - Upstream
@@ -192,7 +219,6 @@ actor AudioBridge {
     private func start() async throws {
         if listener?.state == .ready { return }
         let parameters = NWParameters.tcp
-        parameters.requiredInterfaceType = .loopback
         let listener = try NWListener(using: parameters)
         listener.newConnectionHandler = { connection in
             connection.start(queue: .global(qos: .userInitiated))
@@ -219,9 +245,19 @@ actor AudioBridge {
         self.listener = listener
     }
 
+    private static func isThisDevice(_ peer: NWEndpoint) -> Bool {
+        guard case .hostPort(let host, _) = peer else { return false }
+        switch host {
+        case .ipv4(let address): return address.isLoopback
+        case .ipv6(let address): return address.isLoopback
+        default: return false
+        }
+    }
+
     private func respond(to request: String, on connection: NWConnection) async {
         let path = request.split(separator: " ").dropFirst().first?.split(separator: "/").map(String.init) ?? []
-        let found = path.count == 3 && path[0] == token ? await body(for: path[1], name: path[2]) : nil
+        let allowed = sharesOnNetwork || Self.isThisDevice(connection.endpoint)
+        let found = allowed && path.count == 3 && path[0] == token ? await body(for: path[1], name: path[2]) : nil
         let head = "HTTP/1.1 \(found == nil ? "404 Not Found" : "200 OK")\r\n"
             + "Content-Type: \(found?.type ?? "text/plain")\r\n"
             + "Content-Length: \(found?.0.count ?? 0)\r\nConnection: close\r\n\r\n"

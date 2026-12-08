@@ -77,9 +77,31 @@ public final class PlaybackCoordinator: NSObject {
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.playback, mode: .moviePlayback, policy: .longFormVideo)
         try? session.setActive(true)
+        guard routeObserver == nil else { return }
+        routeObserver = NotificationCenter.default.addObserver(
+            forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in await self?.followRoute() }
+        }
+    }
+
+    /// A bridged stream has to change address when AirPlay starts or stops.
+    private func followRoute() async {
+        guard let local = bridged, let playing = (player?.currentItem?.asset as? AVURLAsset)?.url else { return }
+        let airPlay = AVAudioSession.sharedInstance().currentRoute.outputs.contains { $0.portType == .airPlay }
+        let load = loadCount
+        let wanted = await AudioBridge.shared.address(of: local, forAirPlay: airPlay)
+        guard load == loadCount, wanted != playing else { return }
+        let hadTrack = selectedEmbedded != nil
+        let position = currentMediaType == .live ? nil : player?.currentTime().seconds
+        setupPlayer(with: wanted, mediaType: currentMediaType, resumeSeconds: position, identified: false)
+        if hadTrack { startSubtitles() }
     }
 
     private var loadCount = 0
+    /// Set while what's playing comes from the local bridge.
+    @ObservationIgnored private var bridged: URL?
+    @ObservationIgnored private var routeObserver: (any NSObjectProtocol)?
 
     public func load(
         streamURL: URL,
@@ -130,7 +152,7 @@ public final class PlaybackCoordinator: NSObject {
     private func recover(from error: Error?, url: URL, mediaType: MediaType, resumeSeconds: Double?) async {
         let channel = currentChannel?.id
         // 'fmt?': usually MP2 audio. Convert it on the device and carry on.
-        if (error as NSError?)?.code == 1_718_449_215, url.host() != "127.0.0.1",
+        if (error as NSError?)?.code == 1_718_449_215, url.path != bridged?.path,
            let converted = try? await AudioBridge.shared.playlist(for: url) {
             guard currentChannel?.id == channel else { return }
             setupPlayer(with: converted, mediaType: mediaType, resumeSeconds: resumeSeconds, identified: false)
@@ -173,11 +195,13 @@ public final class PlaybackCoordinator: NSObject {
         }
 
         avPlayer.volume = isMuted ? 0 : volume
-        // An Apple TV can't reach this phone's loopback; converted audio plays through the phone.
+        // An Apple TV can't reach this phone's loopback; `followRoute` moves it to the network.
+        if bridged?.path != url.path { bridged = url.host() == "127.0.0.1" ? url : nil }
         avPlayer.allowsExternalPlayback = url.host() != "127.0.0.1"
         // Ask to play now. Waiting for `readyToPlay` first deadlocks on live streams that only
         // become ready once something is playing them: a spinner forever.
         avPlayer.play()
+        if bridged != nil { Task { await followRoute() } }
 
         statusObservation = item.observe(\.status, options: [.new]) { [weak self] observedItem, _ in
             Task { @MainActor [weak self] in

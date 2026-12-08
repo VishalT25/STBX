@@ -114,7 +114,7 @@ public final class STBXAppState {
             hwVersion: profile.hwVersion,
             stbType: profile.stbType,
             sendHWInfo: profile.sendHWInfo,
-            allowInsecureTLS: profile.allowInsecureTLS,
+            allowInsecureTLS: profile.trustsInvalidCertificate,
             autoRefreshExpiredSession: themeStore.autoRefreshExpiredSession
         )
     }
@@ -195,6 +195,7 @@ public final class STBXAppState {
         stbType: String = "MAG250",
         hwVersion: String = "1.7-BD-00",
         sendHWInfo: Bool = false,
+        trustsInvalidCertificate: Bool = false,
         isDemo: Bool = false
     ) async {
         guard let modelContext else { return }
@@ -207,6 +208,7 @@ public final class STBXAppState {
             existingProfile.stbType = stbType
             existingProfile.hwVersion = hwVersion
             existingProfile.sendHWInfo = sendHWInfo
+            existingProfile.trustsInvalidCertificate = trustsInvalidCertificate
             existingProfile.isDemo = isDemo
             existingProfile.isActive = true
             target = existingProfile
@@ -217,6 +219,7 @@ public final class STBXAppState {
                 stbType: stbType,
                 hwVersion: hwVersion,
                 sendHWInfo: sendHWInfo,
+                trustsInvalidCertificate: trustsInvalidCertificate,
                 isDemo: isDemo,
                 isActive: true
             )

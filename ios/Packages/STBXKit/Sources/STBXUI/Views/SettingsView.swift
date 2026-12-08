@@ -306,6 +306,7 @@ struct PortalEditorView: View {
                         monoField("Device ID 2", text: $draft.deviceId2)
                         monoField("Signature", text: $draft.signature)
                     }
+                    Toggle("Allow Invalid Certificate", isOn: $draft.trustsInvalidCertificate)
                     Button("Generate New MAC Address") { confirmNewMAC = true }
                 } header: {
                     Text("Device")
@@ -403,6 +404,7 @@ struct PortalEditorView: View {
         d.mac = secret?.macAddress ?? DemoCatalog.defaultDemoMac
         d.model = profile.stbType
         d.sendHardwareInfo = profile.sendHWInfo
+        d.trustsInvalidCertificate = profile.trustsInvalidCertificate
         d.serial = secret?.serialNumber ?? ""
         d.deviceId = secret?.deviceId ?? ""
         d.deviceId2 = secret?.deviceId2 ?? ""
@@ -431,6 +433,7 @@ struct PortalEditorView: View {
             signature: draft.signature.nilIfBlank,
             stbType: draft.model,
             sendHWInfo: draft.sendHardwareInfo,
+            trustsInvalidCertificate: draft.trustsInvalidCertificate,
             isDemo: false
         )
         original = draft

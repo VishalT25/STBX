@@ -371,6 +371,7 @@ public struct OnboardingFlowView: View {
             signature: draft.signature.nilIfBlank,
             stbType: draft.model,
             sendHWInfo: draft.sendHardwareInfo,
+            trustsInvalidCertificate: draft.trustsInvalidCertificate,
             isDemo: false
         )
         isSaving = false
@@ -472,6 +473,13 @@ private struct HardwareDetailsPanel: View {
                 field("Device ID 2", text: $draft.deviceId2)
                 Divider()
                 field("Signature", text: $draft.signature)
+            }
+
+            if draft.normalizedURL.hasPrefix("https") {
+                Divider()
+                Toggle("Allow invalid certificate", isOn: $draft.trustsInvalidCertificate)
+                    .stbxFont(.body)
+                    .padding(.vertical, 14)
             }
         }
         .padding(.horizontal, 18)

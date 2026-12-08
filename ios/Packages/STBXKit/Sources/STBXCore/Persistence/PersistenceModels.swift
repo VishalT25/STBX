@@ -9,7 +9,8 @@ public final class PortalProfile {
     public var stbType: String
     public var hwVersion: String
     public var sendHWInfo: Bool
-    public var allowInsecureTLS: Bool
+    /// Off unless the viewer turns it on for a provider with a self-signed certificate.
+    public var trustsInvalidCertificate: Bool = false
     public var isDemo: Bool
     public var isActive: Bool
     public var createdAt: Date
@@ -21,7 +22,7 @@ public final class PortalProfile {
         stbType: String = "MAG250",
         hwVersion: String = "1.7-BD-00",
         sendHWInfo: Bool = false,
-        allowInsecureTLS: Bool = true,
+        trustsInvalidCertificate: Bool = false,
         isDemo: Bool = false,
         isActive: Bool = false,
         createdAt: Date = Date()
@@ -32,7 +33,7 @@ public final class PortalProfile {
         self.stbType = stbType
         self.hwVersion = hwVersion
         self.sendHWInfo = sendHWInfo
-        self.allowInsecureTLS = allowInsecureTLS
+        self.trustsInvalidCertificate = trustsInvalidCertificate
         self.isDemo = isDemo
         self.isActive = isActive
         self.createdAt = createdAt

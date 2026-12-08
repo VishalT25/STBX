@@ -13,6 +13,7 @@ struct PortalDraft: Equatable {
     var mac: String = StalkerCrypto.generateRandomMac()
     var model: String = "MAG250"
     var sendHardwareInfo: Bool = false
+    var trustsInvalidCertificate: Bool = false
     var serial: String = ""
     var deviceId: String = ""
     var deviceId2: String = ""
@@ -57,7 +58,8 @@ struct PortalDraft: Equatable {
             deviceId2: deviceId2.nilIfBlank,
             signature: signature.nilIfBlank,
             stbType: model,
-            sendHWInfo: sendHardwareInfo
+            sendHWInfo: sendHardwareInfo,
+            allowInsecureTLS: trustsInvalidCertificate
         )
     }
 

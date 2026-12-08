@@ -155,6 +155,8 @@ public struct STBXRootView: View {
                         .tabPlacement(.sidebarOnly)
                     }
                 }
+                // The section too, or it takes a place in the top bar and pushes Saved off it.
+                .tabPlacement(.sidebarOnly)
             }
         }
         .tabViewStyle(.sidebarAdaptable)
