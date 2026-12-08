@@ -245,3 +245,12 @@ func dolbySoundSurvivesTheRewrap(file: String, entry: String, descriptor: String
     #expect(portal.key == TraktTitle(title: "Spider-Man: No Way Home").key)
     #expect(TraktItem.episode(portal, season: 1, number: 2).key != TraktItem.movie(portal).key)
 }
+
+@Test func castMessagesSurviveTheWire() throws {
+    let message = CastMessage(destination: "receiver-0", channel: "urn:x-cast:test", payload: String(repeating: "é", count: 200))
+    let frame = message.data
+    let length = frame.prefix(4).reduce(0) { $0 << 8 | Int($1) }
+    #expect(length == frame.count - 4)
+    #expect(CastMessage(body: frame.dropFirst(4)) == message)
+    #expect(CastMessage(body: Data([0x12, 0x7F])) == nil)
+}

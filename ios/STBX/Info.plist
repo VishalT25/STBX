@@ -30,7 +30,11 @@
 		<true/>
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>STBX uses your local network to stream authenticated media to AirPlay devices and connect to Stalker portals on your LAN.</string>
+	<string>STBX uses your local network to find TVs you can cast or AirPlay to, and to connect to portals on your network.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_googlecast._tcp</string>
+	</array>
 	<key>TraktClientID</key>
 	<string>$(TRAKT_CLIENT_ID)</string>
 	<key>TraktClientSecret</key>

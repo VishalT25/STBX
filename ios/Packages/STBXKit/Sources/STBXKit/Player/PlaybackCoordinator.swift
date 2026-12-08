@@ -47,6 +47,9 @@ final class PlaybackCoordinator: NSObject {
     var upNextCountdownSeconds: Int?
 
     var player: AVPlayer?
+    let cast = CastController()
+    /// The portal's own address for what's playing, which a TV can fetch for itself.
+    @ObservationIgnored private var sourceURL: URL?
     private(set) var pipController: AVPictureInPictureController?
 
     private var currentMacAddress: String = DemoCatalog.defaultDemoMac
@@ -68,10 +71,17 @@ final class PlaybackCoordinator: NSObject {
         // The playback session is claimed on first play, not at launch: claiming it at launch
         // stopped the user's music the moment the app opened.
         configureRemoteCommands()
+        cast.onStatus = { [weak self] in self?.follow($0) }
+        cast.onEnd = { [weak self] failed in
+            Task { @MainActor [weak self] in
+                // A TV that never played hands the video back; one taken over just ends it.
+                if failed { await self?.resumeLocally() } else { self?.stopAndClear() }
+            }
+        }
     }
 
     var hasActiveSession: Bool {
-        currentChannel != nil && player != nil
+        currentChannel != nil && (player != nil || cast.device != nil)
     }
 
     func configureAudioSession() {
@@ -146,6 +156,12 @@ final class PlaybackCoordinator: NSObject {
         upNextCountdownSeconds = nil
         upNextTask?.cancel()
 
+        sourceURL = streamURL
+        // While casting only the TV fetches the stream: providers allow one at a time.
+        if cast.device != nil, let media = castMedia(startAt: resumeSeconds ?? 0) {
+            cast.load(media)
+            return
+        }
         let playURL = await PortalStream.prepared(streamURL)
         guard load == loadCount else { return }   // something else was picked meanwhile
         setupPlayer(with: playURL, mediaType: mediaType, resumeSeconds: resumeSeconds)
@@ -155,6 +171,50 @@ final class PlaybackCoordinator: NSObject {
     }
 
     private var resumeFraction: Double?
+
+    // MARK: - Casting
+
+    private func castMedia(startAt: Double) -> CastMedia? {
+        guard let sourceURL, let channel = currentChannel else { return nil }
+        let name = ChannelBrandingParser.parse(channel).cleanName
+        return CastMedia(url: sourceURL, title: name, isLive: currentMediaType == .live, startAt: startAt)
+    }
+
+    func startCasting(to device: CastDevice) {
+        guard let media = castMedia(startAt: currentMediaType == .live ? 0 : currentTime) else { return }
+        loadCount += 1
+        tearDownObservers()
+        player?.replaceCurrentItem(with: nil)
+        player = nil
+        resetSubtitles()
+        isBuffering = false
+        errorMessage = nil
+        cast.start(on: device, playing: media)
+    }
+
+    func stopCasting() async {
+        cast.stop()
+        await resumeLocally()
+    }
+
+    private func resumeLocally() async {
+        guard let sourceURL, player == nil, currentChannel != nil else { return }
+        let load = loadCount
+        let url = await PortalStream.prepared(sourceURL)
+        guard load == loadCount else { return }
+        setupPlayer(with: url, mediaType: currentMediaType, resumeSeconds: currentMediaType == .live ? nil : currentTime)
+        if currentMediaType != .live { startSubtitles() }
+    }
+
+    /// The TV's position stands in for the local player's.
+    private func follow(_ status: CastStatus) {
+        isPlaying = status.isPlaying
+        guard currentMediaType != .live else { return }
+        currentTime = status.time
+        if status.duration > 0 { duration = status.duration }
+        report(status.isPlaying ? .start : .pause)
+        if duration > 0, abs(currentTime - lastProgressSaveTime) >= 15 { persistProgress(at: currentTime) }
+    }
 
     /// Tells whoever is keeping watch history. Repeats and a stop with nothing started are dropped.
     private func report(_ action: ScrobbleAction) {
@@ -343,11 +403,16 @@ final class PlaybackCoordinator: NSObject {
     // MARK: - Transport Controls
 
     func play() {
+        if cast.device != nil { return cast.setPlaying(true) }
         player?.play()
         player?.rate = playbackRate
     }
 
     func pause() {
+        if cast.device != nil {
+            persistProgress(at: currentTime)
+            return cast.setPlaying(false)
+        }
         player?.pause()
         if let t = player?.currentTime().seconds, t.isFinite { persistProgress(at: t) }
     }
@@ -363,6 +428,10 @@ final class PlaybackCoordinator: NSObject {
     /// `precise: false` lands on the nearest keyframe: cheap enough to follow a finger.
     /// Exact seeks force a decode from the previous keyframe and stutter when queued.
     func seek(to seconds: Double, precise: Bool = true) {
+        if cast.device != nil {
+            currentTime = max(0, seconds)
+            return cast.seek(to: seconds)
+        }
         guard let player else { return }
         let target = CMTime(seconds: max(0, seconds), preferredTimescale: 600)
         let tolerance: CMTime = precise ? .zero : CMTime(seconds: 2, preferredTimescale: 600)
@@ -430,6 +499,10 @@ final class PlaybackCoordinator: NSObject {
         report(.stop)
         loadCount += 1
         if player?.currentItem != nil, let t = player?.currentTime().seconds, t.isFinite { persistProgress(at: t) }
+        if cast.device != nil {
+            persistProgress(at: currentTime)
+            cast.stop()
+        }
         tearDownObservers()
         player?.pause()
         player = nil

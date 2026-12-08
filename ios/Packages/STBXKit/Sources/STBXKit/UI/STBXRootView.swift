@@ -6,6 +6,7 @@ struct STBXRootView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var appState = STBXAppState()
     @State private var isSplashFinished = false
+    @Environment(\.scenePhase) private var scenePhase
 
     init() {}
 
@@ -60,6 +61,9 @@ struct STBXRootView: View {
                 Button("OK", role: .cancel) { appState.statusBannerError = nil }
             } message: {
                 Text(appState.statusBannerError ?? "")
+            }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { appState.playback.cast.reconnectIfNeeded() }
             }
             .task {
                 await appState.bootstrapIfNeeded(context: modelContext)

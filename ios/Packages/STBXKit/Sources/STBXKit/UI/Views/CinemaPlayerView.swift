@@ -21,6 +21,17 @@ struct CinemaPlayerView: View {
     }
 
     var body: some View {
+        Group {
+            if let device = playback.cast.device {
+                CastRemoteView(appState: appState, device: device)
+            } else {
+                localPlayer
+            }
+        }
+        .task { playback.cast.discover() }
+    }
+
+    private var localPlayer: some View {
         ZStack {
             Color.black.ignoresSafeArea()
 
@@ -197,6 +208,7 @@ struct CinemaPlayerView: View {
         HStack(spacing: 12) {
             circleButton("chevron.down", label: "Minimize player") { dismiss() }
             Spacer()
+            CastMenu(appState: appState)
             AirPlayRoutePicker(tint: UIColor(Theme.accent))
                 .frame(width: 48, height: 48)
                 .stbxClearGlassSurface(in: Circle())
