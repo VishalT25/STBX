@@ -14,14 +14,21 @@ struct PortalRequestConfig: Sendable, Hashable {
     var autoRefreshExpiredSession: Bool = true
 }
 
-private struct CachedSession {
+private struct Session: Sendable {
     let token: String
-    let random: String
     let endpoint: URL
     let issuedAt: Date
-    /// From the verified (second-step) profile call, so nothing has to ask again.
-    var tariffName: String? = nil
-    var expiryDate: String? = nil
+    /// The verified (second-step) profile, so nothing has to ask again.
+    let profile: JSON
+}
+
+/// What a portal answered, and where from: artwork paths are relative to that endpoint.
+private struct Reply: Sendable {
+    let js: JSON
+    let endpoint: URL
+
+    /// Rows of a list call, which portals send bare or wrapped in `data`.
+    var rows: [JSON] { js["data"] == .null ? js.list : js["data"].list }
 }
 
 actor StalkerClient {
@@ -31,13 +38,13 @@ actor StalkerClient {
     private let session: URLSession
     let cookieStore = CDNCookieStore()
 
-    private var workingEndpointCache: [String: URL] = [:]
-    private var sessionCache: [String: CachedSession] = [:]
-    private var inFlightHandshakes: [String: Task<CachedSession, Error>] = [:]
-    private var lastAutoRefreshAt: [String: Date] = [:]
-    private var itvChannelsCache: [String: (timestamp: Date, channels: [StalkerChannel])] = [:]
+    private var workingEndpoints: [String: URL] = [:]
+    private var sessions: [String: Session] = [:]
+    private var handshakes: [String: Task<Session, Error>] = [:]
+    private var lastAutoRefresh: [String: Date] = [:]
+    private var allChannelsCache: [String: (at: Date, channels: [StalkerChannel])] = [:]
 
-    private let sessionTTL: TimeInterval = 300 // 5 minutes
+    private let sessionTTL: TimeInterval = 300
     private let autoRefreshCooldown: TimeInterval = 60
 
     init() {
@@ -46,963 +53,588 @@ actor StalkerClient {
         config.timeoutIntervalForResource = 25
         config.httpCookieAcceptPolicy = .never
         config.httpShouldSetCookies = false
-        self.session = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
+        session = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
     }
 
     func clearCache() async {
-        workingEndpointCache.removeAll()
-        sessionCache.removeAll()
-        inFlightHandshakes.values.forEach { $0.cancel() }
-        inFlightHandshakes.removeAll()
-        lastAutoRefreshAt.removeAll()
-        itvChannelsCache.removeAll()
+        workingEndpoints = [:]
+        sessions = [:]
+        handshakes.values.forEach { $0.cancel() }
+        handshakes = [:]
+        lastAutoRefresh = [:]
+        allChannelsCache = [:]
         await cookieStore.clear()
     }
 
-    // MARK: - Endpoint Resolution & JSON Parsing
+    // MARK: - Wire format
 
-    nonisolated static func candidateEndpoints(for rawPortalURL: String) throws -> [URL] {
-        var trimmed = rawPortalURL.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else {
-            throw StalkerError.invalidPortalURL("Portal URL cannot be empty.")
-        }
-        if !trimmed.lowercased().hasPrefix("http://") && !trimmed.lowercased().hasPrefix("https://") {
-            trimmed = "http://\(trimmed)"
-        }
-        while trimmed.hasSuffix("/") {
-            trimmed.removeLast()
-        }
-        if trimmed.lowercased().hasSuffix("load.php"), let direct = URL(string: trimmed) {
-            return [direct]
-        }
+    /// Where a portal's API might live, given whatever address the viewer typed.
+    static func candidateEndpoints(for raw: String) throws -> [URL] {
+        var address = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !address.isEmpty else { throw StalkerError.invalidPortalURL("Portal URL cannot be empty.") }
+        if !address.lowercased().hasPrefix("http") { address = "http://" + address }
+        while address.hasSuffix("/") { address.removeLast() }
+        if address.lowercased().hasSuffix("load.php"), let direct = URL(string: address) { return [direct] }
 
-        var hosts = [trimmed]
-        if trimmed.lowercased().hasPrefix("http://") {
-            hosts.append("https://" + trimmed.dropFirst("http://".count))
-        } else if trimmed.lowercased().hasPrefix("https://") {
-            hosts.append("http://" + trimmed.dropFirst("https://".count))
+        let secure = address.lowercased().hasPrefix("https://")
+        let rest = address.drop { $0 != ":" }
+        let paths = [address, (secure ? "http" : "https") + rest].flatMap { host in
+            let base = host.lowercased().hasSuffix("/c") ? String(host.dropLast(2)) : host
+            return [base + "/c/server/load.php", base + "/server/load.php", base + "/stalker_portal/server/load.php", host]
         }
-
-        var candidates: [URL] = []
-        for host in hosts {
-            let paths: [String]
-            if host.lowercased().hasSuffix("/c") {
-                let base = String(host.dropLast(2))
-                paths = [
-                    "\(host)/server/load.php",
-                    "\(base)/server/load.php",
-                    "\(base)/stalker_portal/server/load.php",
-                    host
-                ]
-            } else {
-                paths = [
-                    "\(host)/c/server/load.php",
-                    "\(host)/server/load.php",
-                    "\(host)/stalker_portal/server/load.php",
-                    host
-                ]
-            }
-            for p in paths {
-                if let url = URL(string: p), !candidates.contains(url) {
-                    candidates.append(url)
-                }
-            }
-        }
-        guard !candidates.isEmpty else {
-            throw StalkerError.invalidPortalURL("Invalid portal URL: \(rawPortalURL)")
-        }
-        return candidates
+        var seen = Set<String>()
+        let urls = paths.filter { seen.insert($0).inserted }.compactMap(URL.init(string:))
+        guard !urls.isEmpty else { throw StalkerError.invalidPortalURL("Invalid portal URL: \(raw)") }
+        return urls
     }
 
-    nonisolated static func parseStalkerJSON(data: Data, statusCode: Int = 200, endpoint: URL? = nil) throws -> [String: Any] {
-        guard var raw = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) else {
-            throw StalkerError.decodingError("Unreadable portal response encoding (HTTP \(statusCode)).")
-        }
-        raw = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        if raw.lowercased().contains("authorization failed") {
+    /// The `js` payload of a reply. Portals prefix a comment, add PHP warnings around the
+    /// object, or answer "Authorization failed" in plain text.
+    static func payload(from data: Data, status: Int = 200) throws -> JSON {
+        let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) ?? ""
+        if text.localizedCaseInsensitiveContains("authorization failed") {
             throw StalkerError.sessionConflict("Authorization failed (portal rejected token or device verification).")
         }
-        if raw.hasPrefix("/*-json-*/") {
-            raw = String(raw.dropFirst("/*-json-*/".count)).trimmingCharacters(in: .whitespacesAndNewlines)
+        if let open = text.firstIndex(of: "{"), let close = text.lastIndex(of: "}"), open < close,
+           let reply = try? JSONDecoder().decode(JSON.self, from: Data(text[open...close].utf8)),
+           reply["js"] != .null {
+            return reply["js"]
         }
-        if let firstBrace = raw.firstIndex(of: "{"), let lastBrace = raw.lastIndex(of: "}") {
-            let sliced = String(raw[firstBrace...lastBrace])
-            if let cleanData = sliced.data(using: .utf8),
-               let json = try? JSONSerialization.jsonObject(with: cleanData) as? [String: Any],
-               json["js"] != nil || json["data"] != nil || json["token"] != nil {
-                return json
-            }
-        }
-        if let fullData = raw.data(using: .utf8),
-           let json = try? JSONSerialization.jsonObject(with: fullData) as? [String: Any] {
-            return json
-        }
-        let preview = String(raw.prefix(80)).replacingOccurrences(of: "\n", with: " ")
-        let hostLabel = endpoint?.path ?? "portal"
-        throw StalkerError.decodingError("Unexpected non-JSON response from \(hostLabel) (HTTP \(statusCode)): \(preview)")
-    }
-
-    // MARK: - Low-Level Portal Requests
-
-    private func sessionKey(for config: PortalRequestConfig) -> String {
-        "\(config.portalURL.lowercased())|\(config.macAddress.uppercased())"
-    }
-
-    private func sendPortalRequest(
-        endpoint: URL,
-        params: [String: String],
-        config: PortalRequestConfig,
-        token: String?
-    ) async throws -> [String: Any] {
-        delegate.setAllowUntrustedTLS(config.allowInsecureTLS)
-        delegate.allowHost(endpoint.host)
-
-        var queryItems = params.map { URLQueryItem(name: $0.key, value: $0.value) }
-        queryItems.append(URLQueryItem(name: "JsHttpRequest", value: "1-xml"))
-        if let token, !token.isEmpty, params["token"] == nil {
-            queryItems.append(URLQueryItem(name: "token", value: token))
-        }
-
-        let headers = StalkerCrypto.buildMAGHeaders(
-            macAddress: config.macAddress,
-            token: token,
-            targetURL: endpoint
-        )
-
-        var getComponents = URLComponents(url: endpoint, resolvingAgainstBaseURL: false)
-        getComponents?.queryItems = queryItems
-        if let getURL = getComponents?.url {
-            var request = URLRequest(url: getURL)
-            request.httpMethod = "GET"
-            headers.forEach { request.setValue($0.value, forHTTPHeaderField: $0.key) }
-
-            let (data, response) = try await session.data(for: request)
-            if let http = response as? HTTPURLResponse {
-                await cookieStore.store(from: http, url: http.url ?? getURL)
-                if (200..<400).contains(http.statusCode) {
-                    do {
-                        return try Self.parseStalkerJSON(data: data, statusCode: http.statusCode, endpoint: endpoint)
-                    } catch let err as StalkerError {
-                        if case .sessionConflict = err { throw err }
-                    }
-                }
-            }
-        }
-
-        // POST application/x-www-form-urlencoded fallback
-        var postRequest = URLRequest(url: endpoint)
-        postRequest.httpMethod = "POST"
-        headers.forEach { postRequest.setValue($0.value, forHTTPHeaderField: $0.key) }
-        postRequest.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
-
-        var formComponents = URLComponents()
-        formComponents.queryItems = queryItems
-        postRequest.httpBody = formComponents.percentEncodedQuery?.data(using: .utf8)
-
-        let (postData, postResp) = try await session.data(for: postRequest)
-        let statusCode = (postResp as? HTTPURLResponse)?.statusCode ?? 0
-        if let http = postResp as? HTTPURLResponse {
-            await cookieStore.store(from: http, url: http.url ?? endpoint)
-            if http.statusCode == 401 {
-                throw StalkerError.sessionConflict("Authorization failed (HTTP 401).")
-            }
-        }
-        return try Self.parseStalkerJSON(data: postData, statusCode: statusCode, endpoint: endpoint)
+        let preview = text.prefix(80).replacingOccurrences(of: "\n", with: " ")
+        throw StalkerError.decodingError("Unexpected response from the portal (HTTP \(status)): \(preview)")
     }
 
     private static let episodePrefix = CompiledPattern(#"^\s*episode\s*\d+\s*[.:-]?\s*(\d{4}-\d{2}-\d{2}\s*[:-]\s*)?"#, caseInsensitive: true)
 
     /// "Episode 6. 2025-03-07 : The Ringmaster" -> "The Ringmaster". The number is shown separately.
-    nonisolated static func cleanEpisodeTitle(_ raw: String?) -> String? {
+    static func cleanEpisodeTitle(_ raw: String?) -> String? {
         guard let raw else { return nil }
         let cleaned = episodePrefix.replacing(in: raw, with: "").trimmingCharacters(in: .whitespaces)
         return cleaned.isEmpty ? raw : cleaned
     }
 
-    private static let endpointKey = "_stbx_endpoint"
-
     /// Portals send artwork as a full URL, a server path ("/stalker_portal/screenshots/…"),
     /// or, for channel logos, a bare file name kept in the portal's `misc/logos` folder.
-    nonisolated static func artworkURL(_ raw: String?, endpoint: URL?) -> String? {
+    static func artworkURL(_ raw: String?, endpoint: URL) -> String? {
         guard let raw = raw?.trimmingCharacters(in: .whitespaces), !raw.isEmpty else { return nil }
         if raw.lowercased().hasPrefix("http") { return raw }
-        guard let endpoint else { return nil }
-        if raw.hasPrefix("/") {
-            return URL(string: raw, relativeTo: endpoint)?.absoluteString
-        }
+        if raw.hasPrefix("/") { return URL(string: raw, relativeTo: endpoint)?.absoluteString }
         // .../stalker_portal/server/load.php -> .../stalker_portal/misc/logos/320/<file>
         let root = endpoint.deletingLastPathComponent().deletingLastPathComponent()
         return root.appending(path: "misc/logos/320/\(raw)").absoluteString
     }
 
     /// Portals that verify hardware answer a rejected device with `{"status": 1, "msg": ...}`.
-    nonisolated static func deviceRejection(in js: [String: Any]?) -> String? {
-        guard let js else { return nil }
-        let status = (js["status"] as? Int) ?? Int((js["status"] as? String) ?? "")
-        guard status == 1, let msg = (js["msg"] as? String)?.trimmingCharacters(in: .whitespaces), !msg.isEmpty else {
-            return nil
-        }
-        return "Your provider rejected this device (\(msg)). Check the serial number, or ask them to reset the device lock."
+    static func deviceRejection(in profile: JSON) -> String? {
+        guard profile["status"].flag, let message = profile["msg"].text?.trimmingCharacters(in: .whitespaces) else { return nil }
+        return "Your provider rejected this device (\(message)). Check the serial number, or ask them to reset the device lock."
     }
 
-    private func isAuthorizationFailure(_ json: [String: Any]) -> Bool {
-        if let text = json["text"] as? String, text.lowercased().contains("authorization failed") {
-            return true
+    // MARK: - Transport
+
+    private func send(_ params: [String: String], to endpoint: URL, config: PortalRequestConfig, token: String?) async throws -> JSON {
+        delegate.setAllowUntrustedTLS(config.allowInsecureTLS)
+        delegate.allowHost(endpoint.host)
+
+        var query = params.map { URLQueryItem(name: $0.key, value: $0.value) }
+        query.append(URLQueryItem(name: "JsHttpRequest", value: "1-xml"))
+        if let token, params["token"] == nil { query.append(URLQueryItem(name: "token", value: token)) }
+        let headers = StalkerCrypto.buildMAGHeaders(macAddress: config.macAddress, token: token, targetURL: endpoint)
+
+        func fetch(_ request: URLRequest) async throws -> (data: Data, status: Int) {
+            var request = request
+            headers.forEach { request.setValue($0.value, forHTTPHeaderField: $0.key) }
+            let (data, response) = try await session.data(for: request)
+            guard let http = response as? HTTPURLResponse else { return (data, 0) }
+            await cookieStore.store(from: http, url: http.url ?? endpoint)
+            if http.statusCode == 401 { throw StalkerError.sessionConflict("Authorization failed (HTTP 401).") }
+            return (data, http.statusCode)
         }
-        if let error = json["error"] as? String, error.lowercased().contains("authorization failed") {
-            return true
+
+        // GET first; some portals only accept a form POST.
+        var url = URLComponents(url: endpoint, resolvingAgainstBaseURL: false)
+        url?.queryItems = query
+        if let getURL = url?.url {
+            let reply = try await fetch(URLRequest(url: getURL))
+            do {
+                if (200..<400).contains(reply.status) { return try Self.payload(from: reply.data, status: reply.status) }
+            } catch StalkerError.decodingError {}
         }
-        if let js = json["js"] as? [String: Any],
-           let error = js["error"] as? String, error.lowercased().contains("authorization failed") {
-            return true
-        }
-        if let jsStr = json["js"] as? String, jsStr.lowercased().contains("authorization failed") {
-            return true
-        }
-        return false
+        var post = URLRequest(url: endpoint)
+        post.httpMethod = "POST"
+        post.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        post.httpBody = url?.percentEncodedQuery.map { Data($0.utf8) }
+        let reply = try await fetch(post)
+        return try Self.payload(from: reply.data, status: reply.status)
     }
 
-    // MARK: - Handshake & Session Management
+    // MARK: - Session
 
-    private func performHandshake(config: PortalRequestConfig, force: Bool) async throws -> CachedSession {
-        let key = sessionKey(for: config)
-        if !force, let cached = sessionCache[key], Date().timeIntervalSince(cached.issuedAt) < sessionTTL {
-            return cached
+    private func sessionKey(_ config: PortalRequestConfig) -> String {
+        "\(config.portalURL.lowercased())|\(config.macAddress.uppercased())"
+    }
+
+    private func handshake(_ config: PortalRequestConfig, force: Bool = false) async throws -> Session {
+        let key = sessionKey(config)
+        if !force, let cached = sessions[key], Date().timeIntervalSince(cached.issuedAt) < sessionTTL { return cached }
+        if let running = handshakes[key] { return try await running.value }
+
+        let task = Task { try await signIn(config) }
+        handshakes[key] = task
+        defer { handshakes[key] = nil }
+        let session = try await task.value
+        sessions[key] = session
+        return session
+    }
+
+    private func signIn(_ config: PortalRequestConfig) async throws -> Session {
+        var endpoints = try Self.candidateEndpoints(for: config.portalURL)
+        if let pinned = workingEndpoints[config.portalURL] {
+            endpoints = [pinned] + endpoints.filter { $0 != pinned }
         }
-        if let existingTask = inFlightHandshakes[key] {
-            return try await existingTask.value
-        }
-
-        let task = Task<CachedSession, Error> {
-            let hw = StalkerCrypto.deriveHardwareIdentity(
-                macAddress: config.macAddress,
-                serialNumber: config.serialNumber,
-                deviceId: config.deviceId,
-                deviceId2: config.deviceId2,
-                signature: config.signature,
-                hwVersion: config.hwVersion,
-                stbType: config.stbType
-            )
-
-            let endpoints: [URL]
-            if let pinned = workingEndpointCache[config.portalURL] {
-                endpoints = [pinned] + (try Self.candidateEndpoints(for: config.portalURL)).filter { $0 != pinned }
-            } else {
-                endpoints = try Self.candidateEndpoints(for: config.portalURL)
-            }
-
-            var lastError: Error = StalkerError.networkError("Unable to reach Stalker portal.")
-            for endpoint in endpoints {
-                do {
-                    let json = try await sendPortalRequest(
-                        endpoint: endpoint,
-                        params: [
-                            "type": "stb",
-                            "action": "handshake",
-                            "token": "",
-                            "stb_type": hw.stbType,
-                            "sn": hw.serialNumber,
-                            "prehash": hw.prehash
-                        ],
-                        config: config,
-                        token: nil
-                    )
-
-                    if isAuthorizationFailure(json) {
-                        throw StalkerError.sessionConflict("Portal rejected MAC handshake (authorization failed).")
-                    }
-                    guard let js = json["js"] as? [String: Any],
-                          let token = js["token"] as? String, !token.isEmpty else {
-                        continue
-                    }
-
-                    let random = (js["random"] as? String) ?? ""
-                    workingEndpointCache[config.portalURL] = endpoint
-
-                    // Second-step MAG250 profile verification
-                    let metricsDict: [String: Any] = [
-                        "mac": hw.macAddress,
-                        "model": hw.stbType,
-                        "type": "STB",
-                        "random": random,
-                        "sn": hw.serialNumber
-                    ]
-                    let metricsData = try JSONSerialization.data(withJSONObject: metricsDict)
-                    let metricsString = String(data: metricsData, encoding: .utf8) ?? "{}"
-
-                    var profileParams: [String: String] = [
-                        "type": "stb",
-                        "action": "get_profile",
-                        "hd": "1",
-                        "not_valid_token": "0",
-                        "video_out": "hdmi",
-                        "num_banks": "2",
-                        "auth_second_step": "1",
-                        "stb_type": hw.stbType,
-                        "sn": hw.serialNumber,
-                        "metrics": metricsString,
-                        "prehash": hw.prehash,
-                        "ver": "ImageDescription: 0.2.18-r14-pub-250; ImageDate: Fri Jan 15 15:20:44 EET 2016; PORTAL version: 5.1.0; API Version: JS API version: 328; STB API version: 134; Player Engine version: 0x566"
-                    ]
-                    if config.sendHWInfo {
-                        profileParams["device_id"] = hw.deviceId
-                        profileParams["device_id2"] = hw.deviceId2
-                        profileParams["signature"] = hw.signature
-                        profileParams["hw_version"] = hw.hwVersion
-                    }
-
-                    let profile = try? await sendPortalRequest(
-                        endpoint: endpoint,
-                        params: profileParams,
-                        config: config,
-                        token: token
-                    )
-                    let profileJS = profile?["js"] as? [String: Any]
-                    if let rejection = Self.deviceRejection(in: profileJS) {
-                        throw StalkerError.sessionConflict(rejection)
-                    }
-
-                    let cached = CachedSession(
-                        token: token,
-                        random: random,
-                        endpoint: endpoint,
-                        issuedAt: Date(),
-                        tariffName: profileJS?["tariff_plan_name"] as? String,
-                        expiryDate: profileJS?["expire_billing_date"] as? String
-                    )
-                    sessionCache[key] = cached
-                    return cached
-                } catch StalkerError.sessionConflict(let msg) {
-                    throw StalkerError.sessionConflict(msg)
-                } catch {
-                    lastError = error
+        var lastError: Error = StalkerError.networkError("Unable to reach Stalker portal.")
+        for endpoint in endpoints {
+            do {
+                if let session = try await signIn(config, at: endpoint) {
+                    workingEndpoints[config.portalURL] = endpoint
+                    return session
                 }
+            } catch StalkerError.sessionConflict(let message) {
+                throw StalkerError.sessionConflict(message)
+            } catch {
+                lastError = error
             }
-            throw lastError
         }
-
-        inFlightHandshakes[key] = task
-        defer { inFlightHandshakes.removeValue(forKey: key) }
-        return try await task.value
+        throw lastError
     }
 
-    /// Executes an authenticated portal call with Fire-Stick-safe token-age refresh rules.
-    private func requestAuthenticated(
-        params: [String: String],
-        config: PortalRequestConfig
-    ) async throws -> [String: Any] {
-        let key = sessionKey(for: config)
-        let cached = try await performHandshake(config: config, force: false)
-        let tokenAge = Date().timeIntervalSince(cached.issuedAt)
+    /// MAG250 handshake followed by the second-step profile check. Nil if this is not an API endpoint.
+    private func signIn(_ config: PortalRequestConfig, at endpoint: URL) async throws -> Session? {
+        let hardware = StalkerCrypto.deriveHardwareIdentity(
+            macAddress: config.macAddress,
+            serialNumber: config.serialNumber,
+            deviceId: config.deviceId,
+            deviceId2: config.deviceId2,
+            signature: config.signature,
+            hwVersion: config.hwVersion,
+            stbType: config.stbType
+        )
+        let identity = ["type": "stb", "stb_type": hardware.stbType, "sn": hardware.serialNumber, "prehash": hardware.prehash]
+
+        let hello = try await send(
+            identity.merging(["action": "handshake", "token": ""]) { $1 },
+            to: endpoint, config: config, token: nil
+        )
+        guard let token = hello["token"].text else { return nil }
+
+        let metrics = try JSONSerialization.data(withJSONObject: [
+            "mac": hardware.macAddress, "model": hardware.stbType, "type": "STB",
+            "random": hello["random"].string ?? "", "sn": hardware.serialNumber
+        ])
+        var params = identity.merging([
+            "action": "get_profile", "hd": "1", "not_valid_token": "0", "video_out": "hdmi", "num_banks": "2",
+            "auth_second_step": "1", "metrics": String(bytes: metrics, encoding: .utf8) ?? "{}",
+            "ver": "ImageDescription: 0.2.18-r14-pub-250; ImageDate: Fri Jan 15 15:20:44 EET 2016; PORTAL version: 5.1.0; API Version: JS API version: 328; STB API version: 134; Player Engine version: 0x566"
+        ]) { $1 }
+        if config.sendHWInfo {
+            params["device_id"] = hardware.deviceId
+            params["device_id2"] = hardware.deviceId2
+            params["signature"] = hardware.signature
+            params["hw_version"] = hardware.hwVersion
+        }
+        let profile = (try? await send(params, to: endpoint, config: config, token: token)) ?? .null
+        if let rejection = Self.deviceRejection(in: profile) { throw StalkerError.sessionConflict(rejection) }
+        return Session(token: token, endpoint: endpoint, issuedAt: Date(), profile: profile)
+    }
+
+    /// An authenticated call. A token that has aged out is renewed once; a fresh token being
+    /// refused means another device took over, which the viewer should hear about.
+    private func call(_ type: String, _ action: String, _ extra: [String: String] = [:], config: PortalRequestConfig) async throws -> Reply {
+        let params = extra.merging(["type": type, "action": action]) { $1 }
+        let key = sessionKey(config)
+        var session = try await handshake(config)
+
+        func attempt(_ session: Session) async throws -> Reply {
+            let js = try await send(params, to: session.endpoint, config: config, token: session.token)
+            if js["error"].string?.localizedCaseInsensitiveContains("authorization failed") == true {
+                throw StalkerError.sessionConflict("Authorization failed.")
+            }
+            return Reply(js: js, endpoint: session.endpoint)
+        }
 
         do {
-            let json = try await sendPortalRequest(
-                endpoint: cached.endpoint,
-                params: params,
-                config: config,
-                token: cached.token
-            )
-            if isAuthorizationFailure(json) {
-                throw StalkerError.sessionConflict("Authorization failed")
+            return try await attempt(session)
+        } catch StalkerError.sessionConflict(let message) {
+            let cooledDown = lastAutoRefresh[key].map { Date().timeIntervalSince($0) >= autoRefreshCooldown } ?? true
+            guard config.autoRefreshExpiredSession, cooledDown,
+                  Date().timeIntervalSince(session.issuedAt) >= sessionTTL else {
+                throw StalkerError.sessionConflict(message)
             }
-            // Artwork paths in rows are relative to the endpoint that answered.
-            var stamped = json
-            stamped[Self.endpointKey] = cached.endpoint.absoluteString
-            return stamped
-        } catch StalkerError.sessionConflict(let msg) {
-            // Fresh token (< 5 min): another device (e.g. Fire Stick) took over -> surface conflict immediately.
-            let canAutoRefresh = tokenAge >= sessionTTL
-                && config.autoRefreshExpiredSession
-                && (lastAutoRefreshAt[key].map { Date().timeIntervalSince($0) >= autoRefreshCooldown } ?? true)
-
-            guard canAutoRefresh else {
-                throw StalkerError.sessionConflict(msg)
-            }
-
-            lastAutoRefreshAt[key] = Date()
-            sessionCache.removeValue(forKey: key)
-            let refreshed = try await performHandshake(config: config, force: true)
-            let retryJSON = try await sendPortalRequest(
-                endpoint: refreshed.endpoint,
-                params: params,
-                config: config,
-                token: refreshed.token
-            )
-            if isAuthorizationFailure(retryJSON) {
-                throw StalkerError.sessionConflict("Authorization failed after session refresh.")
-            }
-            return retryJSON
+            lastAutoRefresh[key] = Date()
+            session = try await handshake(config, force: true)
+            return try await attempt(session)
         }
     }
 
-    // MARK: - Public Stalker API Methods
+    // MARK: - Paged lists (portals send 14 rows at a time)
+
+    static func pageCount(in js: JSON, firstBatch: Int) -> Int {
+        let total = js["total_items"].int ?? firstBatch
+        let perPage = js["max_page_items"].int ?? firstBatch
+        return perPage > 0 ? max(1, (total + perPage - 1) / perPage) : 1
+    }
+
+    private enum Ending { case exhausted, more, failed }
+
+    /// Up to `limit` pages of an ordered list, and why it stopped.
+    private func pages(
+        _ type: String, _ extra: [String: String], from first: Int = 1, limit: Int, config: PortalRequestConfig
+    ) async throws -> (rows: [JSON], endpoint: URL, ending: Ending) {
+        func page(_ number: Int) async throws -> Reply {
+            try await call(type, "get_ordered_list", extra.merging(["p": String(number)]) { $1 }, config: config)
+        }
+        let head = try await page(first)
+        var rows = head.rows
+        let count = rows.isEmpty ? first : Self.pageCount(in: head.js, firstBatch: rows.count)
+        let last = min(count, first + limit - 1)
+        for number in stride(from: first + 1, through: last, by: 1) {
+            guard let next = try? await page(number) else { return (rows, head.endpoint, .failed) }
+            if next.rows.isEmpty { return (rows, head.endpoint, .exhausted) }
+            rows += next.rows
+        }
+        return (rows, head.endpoint, count > last ? .more : .exhausted)
+    }
+
+    /// Every row, for lists that must not be silently partial.
+    private func allRows(_ extra: [String: String], config: PortalRequestConfig) async throws -> (rows: [JSON], endpoint: URL) {
+        for _ in 1...2 {
+            let result = try await pages("vod", extra, limit: 100, config: config)
+            if result.ending != .failed { return (result.rows, result.endpoint) }
+        }
+        throw StalkerError.networkError("The portal stopped answering part-way through this list.")
+    }
+
+    // MARK: - Catalog
+
+    private static let seriesName = CompiledPattern(#"(Season\s+\d+|S\d{1,2}E\d{1,2})"#, caseInsensitive: true)
+
+    private static func channels(_ rows: [JSON], endpoint: URL, kind: MediaType? = nil) -> [StalkerChannel] {
+        rows.compactMap { row in
+            guard let id = row["id"].text else { return nil }
+            let name = row["name"].string ?? "Channel \(id)"
+            return StalkerChannel(
+                id: id,
+                name: name,
+                number: row["number"].string,
+                logo: artworkURL(row["logo"].text ?? row["screenshot_uri"].text, endpoint: endpoint),
+                cmd: row["cmd"].string ?? "",
+                tvGenreId: row["tv_genre_id"].string ?? row["category_id"].string ?? (kind == .vod ? "vod" : nil),
+                hd: row["hd"].flag || name.localizedCaseInsensitiveContains("4K") || name.localizedCaseInsensitiveContains("HD"),
+                curPlaying: row["cur_playing"].string,
+                isSeries: kind == .series || row["is_series"].flag || row["is_season"].flag
+                    || !row["series"].list.isEmpty || seriesName.matches(name),
+                year: row["year"].string,
+                description: row["description"].text ?? row["descr"].text,
+                ratingImdb: row["rating_imdb"].string,
+                genresStr: row["genres_str"].string
+            )
+        }
+    }
+
+    private static func genres(_ rows: [JSON], allTitle: String) -> [StalkerGenre] {
+        var seen: Set<String> = ["all", "*", allTitle.lowercased()]
+        return [StalkerGenre(id: "all", title: allTitle, alias: "all")] + rows.compactMap { row in
+            guard let id = row["id"].text, !seen.contains(id) else { return nil }
+            let title = (row["title"].text ?? row["name"].text ?? "Category \(id)").trimmingCharacters(in: .whitespaces)
+            guard seen.insert(title.lowercased()).inserted else { return nil }
+            seen.insert(id)
+            return StalkerGenre(id: id, title: title, alias: row["alias"].string)
+        }
+    }
+
+    private static func portalID(_ category: String) -> String {
+        category == "all" || category.isEmpty ? "*" : category
+    }
 
     func testConnection(config: PortalRequestConfig) async -> ConnectionDiagnostic {
         let start = Date()
+        var latency: Int { max(1, Int(Date().timeIntervalSince(start) * 1000)) }
         do {
             // The handshake already ran the verified profile call. A second, bare get_profile
             // (no serial or device identity) makes strict portals answer "device_id mismatch".
-            let session = try await performHandshake(config: config, force: true)
+            let session = try await handshake(config, force: true)
             let genres = try await getGenres(config: config)
-            let tariff = session.tariffName
-            let expiry = session.expiryDate
-            let latency = max(1, Int(Date().timeIntervalSince(start) * 1000))
             return ConnectionDiagnostic(
                 success: true,
                 latencyMs: latency,
                 endpoint: session.endpoint.absoluteString,
                 channelCount: max(0, genres.count - 1),
-                tariffName: tariff,
-                expiryDate: expiry
+                tariffName: session.profile["tariff_plan_name"].string,
+                expiryDate: session.profile["expire_billing_date"].string
             )
         } catch {
-            let latency = max(1, Int(Date().timeIntervalSince(start) * 1000))
-            return ConnectionDiagnostic(
-                success: false,
-                latencyMs: latency,
-                error: error.localizedDescription
-            )
+            return ConnectionDiagnostic(success: false, latencyMs: latency, error: error.localizedDescription)
         }
     }
 
     func getGenres(config: PortalRequestConfig) async throws -> [StalkerGenre] {
-        let json = try await requestAuthenticated(params: ["type": "itv", "action": "get_genres"], config: config)
-        let rows = (json["js"] as? [[String: Any]]) ?? []
-        return deduplicateGenres(rows: rows, allTitle: "All Channels")
+        Self.genres(try await call("itv", "get_genres", config: config).js.list, allTitle: "All Channels")
     }
 
     func getChannels(config: PortalRequestConfig, genreId: String = "all", maxPages: Int = 5) async throws -> [StalkerChannel] {
-        let targetGenre = (genreId == "all" || genreId.isEmpty) ? "*" : genreId
-        let page1 = try await requestAuthenticated(
-            params: [
-                "type": "itv",
-                "action": "get_ordered_list",
-                "genre": targetGenre,
-                "fav": "0",
-                "sortby": "number",
-                "p": "1"
-            ],
-            config: config
+        let list = try await pages(
+            "itv", ["genre": Self.portalID(genreId), "fav": "0", "sortby": "number"], limit: maxPages, config: config
         )
-
-        var channels = parseChannelRows(from: page1)
-        let js = page1["js"] as? [String: Any]
-        let totalItems = intValue(js?["total_items"]) ?? channels.count
-        let perPage = max(1, intValue(js?["max_page_items"]) ?? channels.count)
-        let totalPages = min(maxPages, Int(ceil(Double(totalItems) / Double(perPage))))
-
-        if totalPages > 1 {
-            for page in 2...totalPages {
-                if let next = try? await requestAuthenticated(
-                    params: [
-                        "type": "itv",
-                        "action": "get_ordered_list",
-                        "genre": targetGenre,
-                        "fav": "0",
-                        "sortby": "number",
-                        "p": String(page)
-                    ],
-                    config: config
-                ) {
-                    channels.append(contentsOf: parseChannelRows(from: next))
-                }
-            }
-        }
-        return channels
+        return Self.channels(list.rows, endpoint: list.endpoint)
     }
 
     func getAllChannels(config: PortalRequestConfig) async throws -> [StalkerChannel] {
-        let key = sessionKey(for: config)
-        if let cached = itvChannelsCache[key], Date().timeIntervalSince(cached.timestamp) < 600 {
-            return cached.channels
+        let key = sessionKey(config)
+        if let cached = allChannelsCache[key], Date().timeIntervalSince(cached.at) < 600 { return cached.channels }
+        var channels: [StalkerChannel] = []
+        if let reply = try? await call("itv", "get_all_channels", config: config) {
+            channels = Self.channels(reply.rows, endpoint: reply.endpoint)
         }
-        if let json = try? await requestAuthenticated(params: ["type": "itv", "action": "get_all_channels"], config: config) {
-            let channels = parseChannelRows(from: json)
-            if !channels.isEmpty {
-                itvChannelsCache[key] = (Date(), channels)
-                return channels
-            }
-        }
-        let fallback = try await getChannels(config: config, genreId: "all", maxPages: 8)
-        itvChannelsCache[key] = (Date(), fallback)
-        return fallback
+        if channels.isEmpty { channels = try await getChannels(config: config, maxPages: 8) }
+        allChannelsCache[key] = (Date(), channels)
+        return channels
     }
 
     /// What is on now and next. Portals pad missing data with "No details available".
     func getShortEPG(config: PortalRequestConfig, channelId: String) async throws -> [StalkerEPGProgram] {
-        let json = try await requestAuthenticated(
-            params: ["type": "itv", "action": "get_short_epg", "ch_id": channelId, "size": "10"],
-            config: config
-        )
-        let rows = (json["js"] as? [[String: Any]]) ?? []
-        return rows.enumerated().compactMap { index, row in
-            guard let name = stringValue(row["name"]),
+        let reply = try await call("itv", "get_short_epg", ["ch_id": channelId, "size": "10"], config: config)
+        return Self.programs(reply.js.list, channelId: channelId)
+    }
+
+    /// One channel's programmes for today and tomorrow, in order. The portal's all-channel
+    /// guide call is far too large to use, so the guide asks row by row.
+    func getSchedule(config: PortalRequestConfig, channelId: String) async throws -> [StalkerEPGProgram] {
+        var rows: [JSON] = []
+        for offset in [0, 1] {
+            let day = Date(timeIntervalSinceNow: Double(offset) * 86_400)
+                .formatted(.iso8601.year().month().day().dateSeparator(.dash))
+            var page = 1
+            var count = 1
+            repeat {
+                let reply = try await call(
+                    "epg", "get_simple_data_table", ["ch_id": channelId, "date": day, "p": String(page)], config: config
+                )
+                rows += reply.rows
+                count = reply.rows.isEmpty ? 0 : Self.pageCount(in: reply.js, firstBatch: reply.rows.count)
+                page += 1
+            } while page <= min(count, 8)
+        }
+        var seen = Set<TimeInterval>()
+        return Self.programs(rows, channelId: channelId)
+            .filter { seen.insert($0.startTimestamp).inserted }
+            .sorted { $0.startTimestamp < $1.startTimestamp }
+    }
+
+    static func programs(_ rows: [JSON], channelId: String) -> [StalkerEPGProgram] {
+        rows.enumerated().compactMap { index, row in
+            guard let name = row["name"].string,
                   ChannelBrandingParser.isMeaningfulInfo(name),
                   name.localizedCaseInsensitiveCompare("No details available") != .orderedSame,
-                  let start = doubleValue(row["start_timestamp"]),
-                  let stop = doubleValue(row["stop_timestamp"]), stop > start else { return nil }
+                  let start = row["start_timestamp"].double,
+                  let stop = row["stop_timestamp"].double, stop > start else { return nil }
             return StalkerEPGProgram(
-                id: stringValue(row["id"]) ?? "\(channelId)-\(index)",
+                id: row["id"].string ?? "\(channelId)-\(index)",
                 chId: channelId,
                 name: name,
-                descr: stringValue(row["descr"]),
+                descr: row["descr"].string,
                 startTimestamp: start,
                 stopTimestamp: stop,
-                category: stringValue(row["category"])
+                category: row["category"].string
             )
         }
     }
 
     /// Every upload a title search returns, across all its pages.
     func movieUploads(config: PortalRequestConfig, title: String) async throws -> [StalkerChannel] {
-        let rows = try await allRows(
-            params: ["type": "vod", "action": "get_ordered_list", "search": title],
-            config: config
-        )
-        var json: [String: Any] = ["js": ["data": rows]]
-        json[Self.endpointKey] = sessionCache[sessionKey(for: config)]?.endpoint.absoluteString
-        return parseChannelRows(from: json, forceVod: true)
+        let list = try await allRows(["search": title], config: config)
+        return Self.channels(list.rows, endpoint: list.endpoint, kind: .vod)
     }
 
     /// Every playable file of one movie upload.
     func movieVersions(config: PortalRequestConfig, upload: StalkerChannel) async throws -> [MovieVersion] {
-        let json = try await requestAuthenticated(
-            params: ["type": "vod", "action": "get_ordered_list", "movie_id": upload.id],
-            config: config
-        )
-        return extractDataArray(from: json).compactMap { row in
-            guard let id = stringValue(row["id"]), (stringValue(row["cmd"]) ?? "").contains("file_") else { return nil }
-            return MovieVersion(fileID: id, name: stringValue(row["name"]) ?? "Original", upload: upload)
+        try await call("vod", "get_ordered_list", ["movie_id": upload.id], config: config).rows.compactMap { row in
+            guard let id = row["id"].string, row["cmd"].string?.contains("file_") == true else { return nil }
+            return MovieVersion(fileID: id, name: row["name"].string ?? "Original", upload: upload)
         }
     }
 
     func getVodCategories(config: PortalRequestConfig) async throws -> [StalkerGenre] {
-        let json = try await requestAuthenticated(params: ["type": "vod", "action": "get_categories"], config: config)
-        let rows = (json["js"] as? [[String: Any]]) ?? []
-        return deduplicateGenres(rows: rows, allTitle: "All Movies")
+        Self.genres(try await call("vod", "get_categories", config: config).js.list, allTitle: "All Movies")
     }
 
     /// Four portal pages (about 56 titles) starting at `firstPage`, and whether more exist.
     func getVodItems(
-        config: PortalRequestConfig,
-        categoryId: String = "all",
-        firstPage: Int = 1
+        config: PortalRequestConfig, categoryId: String = "all", firstPage: Int = 1
     ) async throws -> (items: [StalkerChannel], hasMore: Bool) {
-        let targetCat = (categoryId == "all" || categoryId.isEmpty) ? "*" : categoryId
-        var items: [StalkerChannel] = []
-        var pageCount = firstPage
-        for page in firstPage..<(firstPage + 4) where page <= pageCount {
-            let params = [
-                "type": "vod",
-                "action": "get_ordered_list",
-                "category": targetCat,
-                "p": String(page),
-                "sortby": "added"
-            ]
-            let json: [String: Any]
-            do {
-                json = try await requestAuthenticated(params: params, config: config)
-            } catch {
-                if page == firstPage { throw error }
-                return (items, true)
-            }
-            let batch = parseChannelRows(from: json, forceVod: true)
-            if batch.isEmpty { return (items, false) }
-            items.append(contentsOf: batch)
-            if page == firstPage {
-                pageCount = Self.pageCount(in: json, firstBatch: extractDataArray(from: json).count)
-            }
-        }
-        return (items, firstPage + 4 <= pageCount)
+        let list = try await pages(
+            "vod", ["category": Self.portalID(categoryId), "sortby": "added"], from: firstPage, limit: 4, config: config
+        )
+        return (Self.channels(list.rows, endpoint: list.endpoint, kind: .vod), list.ending != .exhausted)
     }
 
     func getSeriesCategories(config: PortalRequestConfig) async throws -> [StalkerGenre] {
-        if let json = try? await requestAuthenticated(params: ["type": "series", "action": "get_categories"], config: config),
-           let rows = json["js"] as? [[String: Any]], !rows.isEmpty {
-            return deduplicateGenres(rows: rows, allTitle: "All Series")
+        if let rows = try? await call("series", "get_categories", config: config).js.list, !rows.isEmpty {
+            return Self.genres(rows, allTitle: "All Series")
         }
         return try await getVodCategories(config: config)
     }
 
     func getSeriesItems(
-        config: PortalRequestConfig,
-        categoryId: String = "all",
-        firstPage: Int = 1
+        config: PortalRequestConfig, categoryId: String = "all", firstPage: Int = 1
     ) async throws -> (items: [StalkerChannel], hasMore: Bool) {
-        let targetCat = (categoryId == "all" || categoryId.isEmpty) ? "*" : categoryId
         // Portals with a separate series catalog answer this; many serve series from VOD instead.
-        if firstPage == 1, let json = try? await requestAuthenticated(
-            params: ["type": "series", "action": "get_ordered_list", "category": targetCat, "p": "1", "sortby": "added"],
-            config: config
-        ) {
-            let rows = parseChannelRows(from: json, forceSeries: true)
-            if !rows.isEmpty { return (rows, false) }
+        let params = ["category": Self.portalID(categoryId), "p": "1", "sortby": "added"]
+        if firstPage == 1, let reply = try? await call("series", "get_ordered_list", params, config: config),
+           !reply.rows.isEmpty {
+            return (Self.channels(reply.rows, endpoint: reply.endpoint, kind: .series), false)
         }
         let vod = try await getVodItems(config: config, categoryId: categoryId, firstPage: firstPage)
         return (vod.items.filter(\.isSeries), vod.hasMore)
     }
 
-    func getSeriesDetails(config: PortalRequestConfig, seriesId: String) async throws -> [StalkerSeriesSeason] {
-        let rows = try await allRows(
-            params: ["type": "vod", "action": "get_ordered_list", "movie_id": seriesId],
-            config: config
+    private static func episode(_ row: JSON, index: Int, season: Int, seasonId: String?) -> StalkerSeriesEpisode {
+        let id = row["id"].string ?? "\(seasonId ?? "")-e\(index + 1)"
+        return StalkerSeriesEpisode(
+            id: id,
+            episodeNumber: row["series_number"].int ?? row["episode_number"].int ?? index + 1,
+            seasonNumber: season,
+            name: cleanEpisodeTitle(row["name"].text) ?? "Episode \(index + 1)",
+            // Episodes inside a season often carry no cmd, and their id is not a file id:
+            // createLink resolves the file from (movie, season, episode). Flat lists use the id.
+            cmd: row["cmd"].string ?? (seasonId == nil ? "/media/file_\(id).mpg" : ""),
+            thumbnail: row["screenshot_uri"].string,
+            durationSeconds: row["duration"].int,
+            ratingImdb: row["rating_imdb"].double,
+            seasonId: seasonId
         )
-
-        var containers: [(id: String, number: Int)] = []
-        var flatEpisodes: [StalkerSeriesEpisode] = []
-
-        for (index, row) in rows.enumerated() {
-            let rowId = stringValue(row["id"]) ?? "\(seriesId)-s-\(index + 1)"
-            let name = firstString(in: row, keys: ["name", "season_name"]) ?? "Season \(index + 1)"
-            let isSeasonContainer = row["season_number"] != nil || row["season_name"] != nil
-                || name.localizedCaseInsensitiveContains("season")
-
-            if isSeasonContainer {
-                containers.append((rowId, intValue(row["season_number"]) ?? (index + 1)))
-            } else {
-                flatEpisodes.append(
-                    StalkerSeriesEpisode(
-                        id: rowId,
-                        episodeNumber: firstInt(in: row, keys: ["series_number", "episode_number"]) ?? (index + 1),
-                        seasonNumber: intValue(row["season_number"]) ?? 1,
-                        name: name,
-                        cmd: stringValue(row["cmd"]) ?? "/media/file_\(rowId).mpg",
-                        thumbnail: stringValue(row["screenshot_uri"]),
-                        durationSeconds: intValue(row["duration"]),
-                        ratingImdb: doubleValue(row["rating_imdb"])
-                    )
-                )
-            }
-        }
-
-        // Seasons load in parallel: an 11-season show is 20+ page requests.
-        var seasons = try await withThrowingTaskGroup(of: StalkerSeriesSeason.self) { group in
-            for container in containers {
-                group.addTask {
-                    try await self.season(
-                        seriesId: seriesId,
-                        seasonId: container.id,
-                        number: container.number,
-                        config: config
-                    )
-                }
-            }
-            var collected: [StalkerSeriesSeason] = []
-            for try await season in group { collected.append(season) }
-            return collected
-        }
-
-        if seasons.isEmpty && !flatEpisodes.isEmpty {
-            let grouped = Dictionary(grouping: flatEpisodes, by: \.seasonNumber)
-            seasons = grouped.keys.map { sNum in
-                StalkerSeriesSeason(
-                    id: "\(seriesId)-season-\(sNum)",
-                    seasonNumber: sNum,
-                    name: "Season \(sNum)",
-                    episodes: (grouped[sNum] ?? []).sorted { $0.episodeNumber < $1.episodeNumber }
-                )
-            }
-        }
-        return seasons.sorted { $0.seasonNumber < $1.seasonNumber }
     }
 
-    private func season(
-        seriesId: String,
-        seasonId: String,
-        number: Int,
-        config: PortalRequestConfig
-    ) async throws -> StalkerSeriesSeason {
-        let rows = try await allRows(
-            params: ["type": "vod", "action": "get_ordered_list", "movie_id": seriesId, "season_id": seasonId],
-            config: config
-        )
-        let episodes = rows.enumerated().map { index, row in
-            StalkerSeriesEpisode(
-                id: stringValue(row["id"]) ?? "\(seasonId)-e\(index + 1)",
-                episodeNumber: firstInt(in: row, keys: ["series_number", "episode_number"]) ?? (index + 1),
-                seasonNumber: number,
-                name: Self.cleanEpisodeTitle(stringValue(row["name"])) ?? "Episode \(index + 1)",
-                // Episodes often carry no cmd; their id is not a file id. createLink
-                // resolves the file from (movie, season, episode).
-                cmd: stringValue(row["cmd"]) ?? "",
-                thumbnail: stringValue(row["screenshot_uri"]),
-                durationSeconds: intValue(row["duration"]),
-                ratingImdb: doubleValue(row["rating_imdb"]),
-                seasonId: seasonId
-            )
-        }
+    private static func season(_ number: Int, id: String, episodes: [StalkerSeriesEpisode]) -> StalkerSeriesSeason {
         // Portals often list newest first; Play should start at episode 1.
-        return StalkerSeriesSeason(
-            id: seasonId,
-            seasonNumber: number,
-            name: "Season \(number)",
+        StalkerSeriesSeason(
+            id: id, seasonNumber: number, name: "Season \(number)",
             episodes: episodes.sorted { $0.episodeNumber < $1.episodeNumber }
         )
     }
 
-    /// Every row of a paged `get_ordered_list` (portals send 14 at a time). A page that fails
-    /// is retried once and then throws, so callers never show a silently partial list.
-    private func allRows(params: [String: String], config: PortalRequestConfig) async throws -> [[String: Any]] {
-        var rows: [[String: Any]] = []
-        var page = 1
-        var pageCount = 1
-        repeat {
-            var pageParams = params
-            pageParams["p"] = String(page)
-            let json: [String: Any]
-            do {
-                json = try await requestAuthenticated(params: pageParams, config: config)
-            } catch {
-                json = try await requestAuthenticated(params: pageParams, config: config)
-            }
-            let batch = extractDataArray(from: json)
-            if batch.isEmpty { break }
-            rows.append(contentsOf: batch)
-            if page == 1 { pageCount = Self.pageCount(in: json, firstBatch: batch.count) }
-            page += 1
-        } while page <= min(pageCount, 100)
-        return rows
-    }
-
-    nonisolated static func pageCount(in json: [String: Any], firstBatch: Int) -> Int {
-        let js = json["js"] as? [String: Any]
-        let total = (js?["total_items"] as? Int) ?? Int((js?["total_items"] as? String) ?? "") ?? firstBatch
-        let perPage = (js?["max_page_items"] as? Int) ?? Int((js?["max_page_items"] as? String) ?? "") ?? firstBatch
-        guard perPage > 0 else { return 1 }
-        return max(1, (total + perPage - 1) / perPage)
-    }
-
-    private func searchLiveChannels(config: PortalRequestConfig, query q: String) async -> [StalkerChannel] {
-        if let itv = try? await requestAuthenticated(
-            params: ["type": "itv", "action": "get_ordered_list", "genre": "*", "search": q, "p": "1"],
-            config: config
-        ) {
-            let rows = parseChannelRows(from: itv)
-            let matched = rows.filter {
-                $0.name.localizedCaseInsensitiveContains(q) || ($0.number?.contains(q) ?? false)
-            }
-            if !matched.isEmpty {
-                return matched
-            }
+    func getSeriesDetails(config: PortalRequestConfig, seriesId: String) async throws -> [StalkerSeriesSeason] {
+        let rows = try await allRows(["movie_id": seriesId], config: config).rows
+        let containers: [(id: String, number: Int)] = rows.enumerated().compactMap { index, row in
+            let isSeason = row["season_number"] != .null || row["season_name"] != .null
+                || row["name"].string?.localizedCaseInsensitiveContains("season") == true
+            return isSeason ? (row["id"].string ?? "\(seriesId)-s-\(index + 1)", row["season_number"].int ?? index + 1) : nil
         }
-        let all = (try? await getAllChannels(config: config)) ?? []
-        return all.filter {
-            $0.name.localizedCaseInsensitiveContains(q) || ($0.number?.contains(q) ?? false)
+
+        // Some portals list episodes directly, with no season level.
+        guard !containers.isEmpty else {
+            let episodes = rows.enumerated().map { index, row in
+                Self.episode(row, index: index, season: row["season_number"].int ?? 1, seasonId: nil)
+            }
+            return Dictionary(grouping: episodes, by: \.seasonNumber)
+                .map { Self.season($0.key, id: "\(seriesId)-season-\($0.key)", episodes: $0.value) }
+                .sorted { $0.seasonNumber < $1.seasonNumber }
+        }
+
+        // Seasons load in parallel: an 11-season show is 20+ page requests.
+        return try await withThrowingTaskGroup(of: StalkerSeriesSeason.self) { group in
+            for container in containers {
+                group.addTask {
+                    let list = try await self.allRows(["movie_id": seriesId, "season_id": container.id], config: config)
+                    let episodes = list.rows.enumerated().map { index, row in
+                        Self.episode(row, index: index, season: container.number, seasonId: container.id)
+                    }
+                    return Self.season(container.number, id: container.id, episodes: episodes)
+                }
+            }
+            var seasons: [StalkerSeriesSeason] = []
+            for try await season in group { seasons.append(season) }
+            return seasons.sorted { $0.seasonNumber < $1.seasonNumber }
         }
     }
 
-    private func searchVodChannels(config: PortalRequestConfig, query q: String) async -> [StalkerChannel] {
-        guard let vod = try? await requestAuthenticated(
-            params: ["type": "vod", "action": "get_ordered_list", "search": q, "p": "1"],
-            config: config
-        ) else { return [] }
-        return parseChannelRows(from: vod, forceVod: true)
+    // MARK: - Search
+
+    private func search(_ kind: MediaType, _ query: String, config: PortalRequestConfig) async -> [StalkerChannel] {
+        let type = switch kind {
+        case .live: "itv"
+        case .vod: "vod"
+        case .series: "series"
+        }
+        let params = ["search": query, "p": "1"].merging(kind == .live ? ["genre": "*"] : [:]) { $1 }
+        let reply = try? await call(type, "get_ordered_list", params, config: config)
+        let found = reply.map { Self.channels($0.rows, endpoint: $0.endpoint, kind: kind == .live ? nil : kind) } ?? []
+        guard kind == .live else { return found }
+
+        // Many portals ignore `search` for live TV, so filter here, falling back to every channel.
+        func matches(_ channel: StalkerChannel) -> Bool {
+            channel.name.localizedCaseInsensitiveContains(query) || channel.number?.contains(query) == true
+        }
+        let local = found.filter(matches)
+        if !local.isEmpty { return local }
+        return ((try? await getAllChannels(config: config)) ?? []).filter(matches)
     }
 
-    private func searchSeriesChannels(config: PortalRequestConfig, query q: String) async -> [StalkerChannel] {
-        guard let series = try? await requestAuthenticated(
-            params: ["type": "series", "action": "get_ordered_list", "search": q, "p": "1"],
-            config: config
-        ) else { return [] }
-        return parseChannelRows(from: series, forceSeries: true)
-    }
-
-    func searchCatalog(config: PortalRequestConfig, query: String, mediaType: MediaType? = nil) async throws -> [StalkerChannel] {
-        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !q.isEmpty else { return [] }
-
-        async let liveTask: [StalkerChannel] = (mediaType == nil || mediaType == .live)
-            ? searchLiveChannels(config: config, query: q)
-            : []
-        async let vodTask: [StalkerChannel] = (mediaType == nil || mediaType == .vod)
-            ? searchVodChannels(config: config, query: q)
-            : []
-        async let seriesTask: [StalkerChannel] = (mediaType == nil || mediaType == .series)
-            ? searchSeriesChannels(config: config, query: q)
-            : []
-
-        let results = await (liveTask + vodTask + seriesTask)
+    func searchCatalog(config: PortalRequestConfig, query: String) async throws -> [StalkerChannel] {
+        let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return [] }
+        async let live = search(.live, query, config: config)
+        async let vod = search(.vod, query, config: config)
+        async let series = search(.series, query, config: config)
         var seen = Set<String>()
-        return Array(results.filter { seen.insert($0.id).inserted }.prefix(150))
+        return Array(await (live + vod + series).filter { seen.insert($0.id).inserted }.prefix(150))
+    }
+
+    // MARK: - Playback links
+
+    /// "ffmpeg http://…" -> "http://…"
+    private static func stripped(_ command: String) -> String {
+        var command = command.trimmingCharacters(in: .whitespacesAndNewlines)
+        for prefix in ["ffmpeg ", "auto "] where command.lowercased().hasPrefix(prefix) {
+            command = String(command.dropFirst(prefix.count)).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        return command
+    }
+
+    private func playable(_ command: String) -> URL? {
+        guard let url = URL(string: Self.stripped(command)), url.scheme?.hasPrefix("http") == true else { return nil }
+        delegate.allowHost(url.host)
+        return url
     }
 
     func createLink(
-        config: PortalRequestConfig,
-        cmd: String,
-        isVod: Bool = false,
-        movieId: String? = nil,
-        seasonId: String? = nil,
-        episodeId: String? = nil
+        config: PortalRequestConfig, cmd: String, isVod: Bool = false,
+        movieId: String? = nil, seasonId: String? = nil, episodeId: String? = nil
     ) async throws -> URL {
-        var cleanCmd = cmd.trimmingCharacters(in: .whitespacesAndNewlines)
-        for prefix in ["ffmpeg ", "auto "] {
-            if cleanCmd.lowercased().hasPrefix(prefix) {
-                cleanCmd = String(cleanCmd.dropFirst(prefix.count)).trimmingCharacters(in: .whitespacesAndNewlines)
-            }
-        }
+        let command = Self.stripped(cmd)
+        if let direct = playable(command) { return direct }
 
-        if cleanCmd.lowercased().hasPrefix("http://") || cleanCmd.lowercased().hasPrefix("https://"),
-           let direct = URL(string: cleanCmd) {
-            delegate.allowHost(direct.host)
-            return direct
-        }
-
-        var candidateCmds = cleanCmd.isEmpty ? [] : [cleanCmd, "auto \(cleanCmd)"]
+        var candidates = command.isEmpty ? [] : [command, "auto \(command)"]
         // A command that already names a file is a choice; don't swap it for the first file.
-        if isVod, !cleanCmd.hasPrefix("/media/file_"), let movieId, !movieId.isEmpty {
-            var fileParams: [String: String] = ["type": "vod", "action": "get_ordered_list", "movie_id": movieId]
-            if let seasonId { fileParams["season_id"] = seasonId }
-            if let episodeId { fileParams["episode_id"] = episodeId }
-            if let filesJson = try? await requestAuthenticated(params: fileParams, config: config) {
-                // Without a season the portal answers with season/episode containers, whose ids
-                // are not file ids. Only accept real file rows.
-                let isContainer: ([String: Any]) -> Bool = { row in
-                    ["is_season", "is_episode"].contains { key in
-                        (row[key] as? Bool) == true || (row[key] as? Int) == 1 || (row[key] as? String) == "1"
-                    }
-                }
-                if let firstFile = extractDataArray(from: filesJson).first(where: { !isContainer($0) }),
-                   let fileId = stringValue(firstFile["id"]) {
-                    candidateCmds.insert("/media/file_\(fileId).mpg", at: 0)
-                }
+        if isVod, !command.hasPrefix("/media/file_"), let movieId, !movieId.isEmpty {
+            var params = ["movie_id": movieId]
+            params["season_id"] = seasonId
+            params["episode_id"] = episodeId
+            // Without a season the portal answers with season/episode containers, whose ids
+            // are not file ids. Only accept real file rows.
+            if let files = try? await call("vod", "get_ordered_list", params, config: config).rows,
+               let file = files.first(where: { !$0["is_season"].flag && !$0["is_episode"].flag }),
+               let id = file["id"].string {
+                candidates.insert("/media/file_\(id).mpg", at: 0)
             }
         }
 
-        let engines = isVod ? ["vod", "itv", "stb"] : ["itv", "vod", "stb"]
-        for engine in engines {
-            for candidate in candidateCmds {
-                guard let json = try? await requestAuthenticated(
-                    params: ["type": engine, "action": "create_link", "cmd": candidate],
-                    config: config
-                ) else { continue }
-
-                var rawCmd: String?
-                if let js = json["js"] as? [String: Any] {
-                    rawCmd = firstString(in: js, keys: ["cmd", "url"])
-                } else if let jsStr = json["js"] as? String {
-                    rawCmd = jsStr
-                } else if let jsArr = json["js"] as? [[String: Any]], let first = jsArr.first {
-                    rawCmd = firstString(in: first, keys: ["cmd", "url"])
-                } else {
-                    rawCmd = firstString(in: json, keys: ["cmd", "url"])
-                }
-
-                if let rawCmd {
-                    var stripped = rawCmd.trimmingCharacters(in: .whitespacesAndNewlines)
-                    for prefix in ["ffmpeg ", "auto "] {
-                        if stripped.lowercased().hasPrefix(prefix) {
-                            stripped = String(stripped.dropFirst(prefix.count)).trimmingCharacters(in: .whitespacesAndNewlines)
-                        }
-                    }
-                    if let url = URL(string: stripped), url.scheme?.hasPrefix("http") == true {
-                        delegate.allowHost(url.host)
-                        return url
-                    }
-                }
+        for engine in isVod ? ["vod", "itv", "stb"] : ["itv", "vod", "stb"] {
+            for candidate in candidates {
+                guard let js = try? await call(engine, "create_link", ["cmd": candidate], config: config).js else { continue }
+                let answer = js.list.first ?? js
+                if let url = (answer["cmd"].text ?? answer["url"].text ?? answer.string).flatMap(playable) { return url }
             }
         }
-
         throw StalkerError.notFound("Unable to resolve playable stream URL.")
-    }
-
-    // MARK: - Helpers
-
-    private func deduplicateGenres(rows: [[String: Any]], allTitle: String) -> [StalkerGenre] {
-        var seen = Set<String>()
-        var result: [StalkerGenre] = [StalkerGenre(id: "all", title: allTitle, alias: "all")]
-        seen.insert("all")
-        seen.insert(allTitle.lowercased())
-
-        for row in rows {
-            guard let id = stringValue(row["id"]), !id.isEmpty, id != "*" else { continue }
-            let title = (firstString(in: row, keys: ["title", "name"]) ?? "Category \(id)").trimmingCharacters(in: .whitespaces)
-            let key = title.lowercased()
-            guard !seen.contains(id) && !seen.contains(key) else { continue }
-            seen.insert(id)
-            seen.insert(key)
-            result.append(StalkerGenre(id: id, title: title, alias: stringValue(row["alias"])))
-        }
-        return result
-    }
-
-    private nonisolated func extractDataArray(from json: [String: Any]) -> [[String: Any]] {
-        if let js = json["js"] as? [String: Any], let data = js["data"] as? [[String: Any]] {
-            return data
-        }
-        if let jsArray = json["js"] as? [[String: Any]] {
-            return jsArray
-        }
-        return []
-    }
-
-    private nonisolated func parseChannelRows(from json: [String: Any], forceVod: Bool = false, forceSeries: Bool = false) -> [StalkerChannel] {
-        let rows = extractDataArray(from: json)
-        let endpoint = (json[Self.endpointKey] as? String).flatMap(URL.init(string:))
-        return rows.compactMap { row in
-            guard let id = stringValue(row["id"]), !id.isEmpty else { return nil }
-            let name = stringValue(row["name"]) ?? "Channel \(id)"
-            let cmd = stringValue(row["cmd"]) ?? ""
-            let isSeriesFlag = forceSeries
-                || (intValue(row["is_series"]) == 1)
-                || (intValue(row["is_season"]) == 1)
-                || (row["series"] as? [Any])?.isEmpty == false
-                || name.range(of: #"(Season\s+\d+|S\d{1,2}E\d{1,2})"#, options: [.regularExpression, .caseInsensitive]) != nil
-
-            let genreId = stringValue(row["tv_genre_id"]) ?? stringValue(row["category_id"]) ?? (forceVod ? "vod" : nil)
-            return StalkerChannel(
-                id: id,
-                name: name,
-                number: stringValue(row["number"]),
-                logo: Self.artworkURL(firstString(in: row, keys: ["logo", "screenshot_uri"]), endpoint: endpoint),
-                cmd: cmd,
-                tvGenreId: genreId,
-                hd: intValue(row["hd"]) == 1 || name.localizedCaseInsensitiveContains("4K") || name.localizedCaseInsensitiveContains("HD"),
-                curPlaying: stringValue(row["cur_playing"]),
-                epg: [],
-                isSeries: isSeriesFlag,
-                year: stringValue(row["year"]),
-                description: firstString(in: row, keys: ["description", "descr"]),
-                ratingImdb: stringValue(row["rating_imdb"]),
-                genresStr: stringValue(row["genres_str"])
-            )
-        }
-    }
-
-    private nonisolated func firstString(in dict: [String: Any], keys: [String]) -> String? {
-        for key in keys {
-            if let s = stringValue(dict[key]), !s.isEmpty {
-                return s
-            }
-        }
-        return nil
-    }
-
-    private nonisolated func firstInt(in dict: [String: Any], keys: [String]) -> Int? {
-        for key in keys {
-            if let i = intValue(dict[key]) {
-                return i
-            }
-        }
-        return nil
-    }
-
-    private nonisolated func stringValue(_ value: Any?) -> String? {
-        if let str = value as? String { return str }
-        if let num = value as? NSNumber { return num.stringValue }
-        return nil
-    }
-
-    private nonisolated func intValue(_ value: Any?) -> Int? {
-        if let i = value as? Int { return i }
-        if let s = value as? String { return Int(s) }
-        if let d = value as? Double { return Int(d) }
-        return nil
-    }
-
-    private nonisolated func doubleValue(_ value: Any?) -> Double? {
-        if let d = value as? Double { return d }
-        if let i = value as? Int { return Double(i) }
-        if let s = value as? String { return Double(s) }
-        return nil
     }
 }

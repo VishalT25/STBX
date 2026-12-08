@@ -13,9 +13,8 @@ import Testing
 
 @Test func stalkerJSONStripsPrefixAndExtractsObject() throws {
     let raw = "/*-json-*/\n  {\"js\":{\"token\":\"abc123\",\"random\":\"xyz\"}}  "
-    let json = try StalkerClient.parseStalkerJSON(data: Data(raw.utf8))
-    let js = json["js"] as? [String: Any]
-    #expect(js?["token"] as? String == "abc123")
+    let js = try StalkerClient.payload(from: Data(raw.utf8))
+    #expect(js["token"].string == "abc123")
 }
 
 @Test func channelBrandingParsesFixtureAndFiltersJunk() {
