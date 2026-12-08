@@ -1,10 +1,30 @@
 import SwiftUI
 
+enum LiveLayout: String, CaseIterable {
+    case grid, list, guide
+
+    var label: String {
+        switch self {
+        case .grid: "Grid"
+        case .list: "List"
+        case .guide: "Guide"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .grid: "square.grid.2x2"
+        case .list: "list.bullet"
+        case .guide: "calendar.day.timeline.left"
+        }
+    }
+}
+
 struct LiveTVView: View {
     @Bindable var appState: STBXAppState
     @Environment(\.horizontalSizeClass) private var sizeClass
 
-    @State private var isGridView: Bool = true
+    @AppStorage("stbx_live_layout") private var layout = LiveLayout.grid
     @State private var showEPG: Bool = false
     @State private var epgChannel: StalkerChannel?
     @State private var epgPrograms: [StalkerEPGProgram] = []
@@ -30,91 +50,12 @@ struct LiveTVView: View {
             if appState.isLoadingLive && appState.liveChannels.isEmpty {
                 ProgressView("Loading Channels…")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if isGridView {
-                ScrollView {
-                    Text("Touch and hold a channel to preview it.")
-                        .stbxFont(.footnote)
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 16)
-                        .padding(.top, 8)
-                    LazyVGrid(columns: gridColumns, spacing: 16) {
-                        ForEach(appState.liveChannels) { channel in
-                            ChannelCardView(
-                                channel: channel,
-                                isActive: appState.playback.currentChannel?.id == channel.id,
-                                isFavorite: appState.isFavorite(channel.id),
-                                onTap: {
-                                    Task { await appState.playChannel(channel, mediaType: .live) }
-                                },
-                                onToggleFavorite: {
-                                    appState.toggleFavorite(channel, mediaType: .live)
-                                },
-                                onShowEPG: {
-                                    openEPG(for: channel)
-                                },
-                                preview: { await appState.previewSource(for: channel) }
-                            )
-                        }
-                    }
-                    .padding(16)
-                }
             } else {
-                List(appState.liveChannels) { channel in
-                    let info = ChannelBrandingParser.parse(channel)
-                    Button {
-                        Task { await appState.playChannel(channel, mediaType: .live) }
-                    } label: {
-                        HStack(spacing: 12) {
-                            if let num = channel.number {
-                                Text(num)
-                                    .stbxFont(.caption, weight: .semibold)
-                                    .monospacedDigit()
-                                    .foregroundStyle(.secondary)
-                                    .frame(width: 36, alignment: .trailing)
-                            }
-                            ZStack {
-                                Theme.placeholder
-                                Image(systemName: info.sportSymbol)
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(.white)
-                            }
-                            .frame(width: 48, height: 32)
-                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(info.cleanName)
-                                    .stbxFont(.body, weight: .medium)
-                                    .foregroundStyle(.primary)
-                                Text(info.displayInfo)
-                                    .stbxFont(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            if appState.playback.currentChannel?.id == channel.id {
-                                Image(systemName: "speaker.wave.2.fill")
-                                    .foregroundStyle(Theme.accent)
-                                    .accessibilityLabel("Playing")
-                            }
-                        }
-                    }
-                    .swipeActions(edge: .leading) {
-                        Button("EPG", systemImage: "calendar") {
-                            openEPG(for: channel)
-                        }
-                        .tint(.blue)
-                    }
-                    .swipeActions(edge: .trailing) {
-                        Button(
-                            appState.isFavorite(channel.id) ? "Unbookmark" : "Bookmark",
-                            systemImage: appState.isFavorite(channel.id) ? "bookmark.slash" : "bookmark"
-                        ) {
-                            appState.toggleFavorite(channel, mediaType: .live)
-                        }
-                        .tint(Theme.accent)
-                    }
+                switch layout {
+                case .grid: grid
+                case .list: list
+                case .guide: GuideView(appState: appState)
                 }
-                .listStyle(.plain)
             }
         }
         .background(appState.themeStore.canvasTone.backgroundColor)
@@ -132,12 +73,14 @@ struct LiveTVView: View {
                     .accessibilityLabel("Recall Previous Channel")
                 }
 
-                Button {
-                    isGridView.toggle()
+                Menu {
+                    Picker("Layout", selection: $layout) {
+                        ForEach(LiveLayout.allCases, id: \.self) { Label($0.label, systemImage: $0.symbol) }
+                    }
                 } label: {
-                    Image(systemName: isGridView ? "list.bullet" : "square.grid.2x2")
+                    Image(systemName: layout.symbol)
                 }
-                .accessibilityLabel(isGridView ? "Switch to List View" : "Switch to Grid View")
+                .accessibilityLabel("Layout: \(layout.label)")
 
                 PortalProfileToolbarMenu(appState: appState)
             }
@@ -160,6 +103,95 @@ struct LiveTVView: View {
                     .inspectorColumnWidth(min: 300, ideal: 340, max: 400)
             }
         }
+    }
+
+    private var grid: some View {
+        ScrollView {
+            Text("Touch and hold a channel to preview it.")
+                .stbxFont(.footnote)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+            LazyVGrid(columns: gridColumns, spacing: 16) {
+                ForEach(appState.liveChannels) { channel in
+                    ChannelCardView(
+                        channel: channel,
+                        isActive: appState.playback.currentChannel?.id == channel.id,
+                        isFavorite: appState.isFavorite(channel.id),
+                        onTap: {
+                            Task { await appState.playChannel(channel, mediaType: .live) }
+                        },
+                        onToggleFavorite: {
+                            appState.toggleFavorite(channel, mediaType: .live)
+                        },
+                        onShowEPG: {
+                            openEPG(for: channel)
+                        },
+                        preview: { await appState.previewSource(for: channel) }
+                    )
+                }
+            }
+            .padding(16)
+        }
+    }
+
+    private var list: some View {
+        List(appState.liveChannels) { channel in
+            let info = ChannelBrandingParser.parse(channel)
+            Button {
+                Task { await appState.playChannel(channel, mediaType: .live) }
+            } label: {
+                HStack(spacing: 12) {
+                    if let num = channel.number {
+                        Text(num)
+                            .stbxFont(.caption, weight: .semibold)
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                            .frame(width: 36, alignment: .trailing)
+                    }
+                    ZStack {
+                        Theme.placeholder
+                        Image(systemName: info.sportSymbol)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.white)
+                    }
+                    .frame(width: 48, height: 32)
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(info.cleanName)
+                            .stbxFont(.body, weight: .medium)
+                            .foregroundStyle(.primary)
+                        Text(info.displayInfo)
+                            .stbxFont(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    if appState.playback.currentChannel?.id == channel.id {
+                        Image(systemName: "speaker.wave.2.fill")
+                            .foregroundStyle(Theme.accent)
+                            .accessibilityLabel("Playing")
+                    }
+                }
+            }
+            .swipeActions(edge: .leading) {
+                Button("EPG", systemImage: "calendar") {
+                    openEPG(for: channel)
+                }
+                .tint(.blue)
+            }
+            .swipeActions(edge: .trailing) {
+                Button(
+                    appState.isFavorite(channel.id) ? "Unbookmark" : "Bookmark",
+                    systemImage: appState.isFavorite(channel.id) ? "bookmark.slash" : "bookmark"
+                ) {
+                    appState.toggleFavorite(channel, mediaType: .live)
+                }
+                .tint(Theme.accent)
+            }
+        }
+        .listStyle(.plain)
     }
 
     private var genreChipBar: some View {
@@ -197,17 +229,12 @@ struct EPGGuideView: View {
     let programs: [StalkerEPGProgram]
     @Environment(\.dismiss) private var dismiss
 
-    init(channel: StalkerChannel, programs: [StalkerEPGProgram]) {
-        self.channel = channel
-        self.programs = programs
-    }
-
     var body: some View {
         NavigationStack {
             List(programs) { prog in
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Text(prog.isLiveNow ? "On now · \(timeRange(prog))" : timeRange(prog))
+                        Text(prog.isLiveNow ? "On now · \(prog.timeRange)" : prog.timeRange)
                             .stbxFont(.caption, weight: prog.isLiveNow ? .semibold : .medium)
                             .monospacedDigit()
                             .foregroundStyle(prog.isLiveNow ? Theme.accent : .secondary)
@@ -250,18 +277,5 @@ struct EPGGuideView: View {
                 }
             }
         }
-    }
-
-    private static let timeFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.timeStyle = .short
-        return f
-    }()
-
-    private func timeRange(_ prog: StalkerEPGProgram) -> String {
-        let fmt = Self.timeFormatter
-        let start = fmt.string(from: Date(timeIntervalSince1970: prog.startTimestamp))
-        let end = fmt.string(from: Date(timeIntervalSince1970: prog.stopTimestamp))
-        return "\(start) – \(end)"
     }
 }

@@ -46,6 +46,8 @@ final class STBXAppState {
     var selectedGenreId: String = "all"
     var liveChannels: [StalkerChannel] = []
     var isLoadingLive: Bool = false
+    /// Schedules by channel id, filled as guide rows appear.
+    private(set) var guide: [String: GuideRow] = [:]
 
     var vodCategories: [StalkerGenre] = []
     var selectedVodCategoryId: String = "all"
@@ -269,6 +271,7 @@ final class STBXAppState {
     // MARK: - Catalog Loading
 
     func loadAllCatalogs() async {
+        guide = [:]
         await withTaskGroup(of: Void.self) { group in
             group.addTask { await self.loadLiveCatalog(genreId: "all") }
             group.addTask { await self.loadVodCatalog(categoryId: "all") }
@@ -399,6 +402,28 @@ final class STBXAppState {
         } catch {
             // Leave the page pointer in place; scrolling again retries.
         }
+    }
+
+    /// Keeps a schedule for half an hour, so scrolling back and forth costs nothing.
+    func loadGuide(for channelId: String) async {
+        switch guide[channelId] {
+        case .loading: return
+        case .loaded(_, let at) where Date().timeIntervalSince(at) < 1800: return
+        case .loaded: break
+        case nil: guide[channelId] = .loading
+        }
+        if isDemoActive {
+            guide[channelId] = .loaded(DemoCatalog.demoEPG(for: channelId), at: Date())
+            return
+        }
+        // A row flicked past is cancelled here, before it costs the portal a request.
+        try? await Task.sleep(for: .milliseconds(150))
+        guard !Task.isCancelled, let config = currentConfig() else {
+            if guide[channelId] == .loading { guide[channelId] = nil }
+            return
+        }
+        let programs = try? await StalkerClient.shared.getSchedule(config: config, channelId: channelId)
+        guide[channelId] = programs.map { .loaded($0, at: Date()) } ?? (Task.isCancelled ? nil : .loaded([], at: Date()))
     }
 
     func fetchEPG(for channelId: String) async -> [StalkerEPGProgram] {

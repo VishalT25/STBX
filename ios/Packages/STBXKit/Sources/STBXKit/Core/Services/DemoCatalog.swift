@@ -191,37 +191,22 @@ enum DemoCatalog {
         ]
     }
 
+    /// A made-up but steady schedule, so the guide has something to show in the demo.
     static func demoEPG(for channelId: String) -> [StalkerEPGProgram] {
-        let now = Date().timeIntervalSince1970
-        let hour: TimeInterval = 3600
-        return [
-            StalkerEPGProgram(
-                id: "\(channelId)-epg-1",
+        let shows = ["Morning Edition", "Open Movie Hour", "Behind the Frames", "The Short Cut", "Night Feature", "World Report"]
+        let seed = channelId.unicodeScalars.reduce(0) { $0 + Int($1.value) }
+        var start = (Date().timeIntervalSince1970 / 3600).rounded(.down) * 3600 - 3600
+        return (0..<40).map { index in
+            let length = TimeInterval([30, 60, 45, 90][(seed + index) % 4] * 60)
+            defer { start += length }
+            return StalkerEPGProgram(
+                id: "\(channelId)-\(index)",
                 chId: channelId,
-                name: "Live Studio Broadcast",
-                descr: "Continuous high-definition broadcast feed with live commentary and analytics.",
-                startTimestamp: now - 1200,
-                stopTimestamp: now + 2400,
-                category: "Live"
-            ),
-            StalkerEPGProgram(
-                id: "\(channelId)-epg-2",
-                chId: channelId,
-                name: "Prime Time Feature",
-                descr: "In-depth coverage and highlights from around the league.",
-                startTimestamp: now + 2400,
-                stopTimestamp: now + 2400 + hour,
-                category: "Sports"
-            ),
-            StalkerEPGProgram(
-                id: "\(channelId)-epg-3",
-                chId: channelId,
-                name: "Late Night Replay",
-                descr: "Full-length encore presentation in 4K HDR.",
-                startTimestamp: now + 2400 + hour,
-                stopTimestamp: now + 2400 + (2 * hour),
-                category: "Replay"
+                name: shows[(seed + index) % shows.count],
+                descr: "Sample programme in the STBX demo.",
+                startTimestamp: start,
+                stopTimestamp: start + length
             )
-        ]
+        }
     }
 }
