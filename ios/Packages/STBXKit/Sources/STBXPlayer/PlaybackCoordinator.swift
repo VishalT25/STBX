@@ -76,6 +76,8 @@ public final class PlaybackCoordinator: NSObject {
         try? session.setActive(true)
     }
 
+    private var loadCount = 0
+
     public func load(
         streamURL: URL,
         channel: StalkerChannel,
@@ -92,6 +94,11 @@ public final class PlaybackCoordinator: NSObject {
         }
 
         configureAudioSession()
+        // Stop the old stream first, so its position can't be saved under the new title.
+        tearDownObservers()
+        player?.replaceCurrentItem(with: nil)
+        loadCount += 1
+        let load = loadCount
         currentChannel = channel
         activeEpisode = episode
         currentMediaType = mediaType
@@ -104,11 +111,8 @@ public final class PlaybackCoordinator: NSObject {
         upNextCountdownSeconds = nil
         upNextTask?.cancel()
 
-        var playURL = streamURL
-        if mediaType == .live {
-            playURL = await PortalStream.prepared(live: streamURL)
-            guard currentChannel?.id == channel.id else { return }   // changed channel meanwhile
-        }
+        let playURL = await PortalStream.prepared(streamURL)
+        guard load == loadCount else { return }   // something else was picked meanwhile
         setupPlayer(with: playURL, mediaType: mediaType, resumeSeconds: resumeSeconds)
         if mediaType != .live {
             loadEmbeddedSubtitles()
@@ -129,8 +133,9 @@ public final class PlaybackCoordinator: NSObject {
         // `relink` hands out the next thing to try, then nil.
         if attempts < 4, let fresh = await relink?() {
             attempts += 1
+            let playable = await PortalStream.prepared(fresh)
             guard currentChannel?.id == channel else { return }
-            setupPlayer(with: fresh, mediaType: mediaType, resumeSeconds: resumeSeconds, identified: false)
+            setupPlayer(with: playable, mediaType: mediaType, resumeSeconds: resumeSeconds, identified: false)
             return
         }
         let report = await PortalStream.diagnose(url, error: error)
@@ -370,7 +375,8 @@ public final class PlaybackCoordinator: NSObject {
     }
 
     public func stopAndClear() {
-        if let t = player?.currentTime().seconds, t.isFinite { persistProgress(at: t) }
+        loadCount += 1
+        if player?.currentItem != nil, let t = player?.currentTime().seconds, t.isFinite { persistProgress(at: t) }
         tearDownObservers()
         player?.pause()
         player = nil

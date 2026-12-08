@@ -188,3 +188,34 @@ import Testing
         #expect(MediaNormalization.parseTitle("Mortal Kombat II (\(language))").cleanTitle == "Mortal Kombat II")
     }
 }
+
+@Test func secondDelimiterBetweenSetupAndPictureIsBlanked() {
+    var packet: [UInt8] = [0x47, 0x41, 0x00, 0x10, 0, 0, 1, 0xE0, 0, 0, 0x80, 0x80, 5, 0x21, 0, 1, 0, 1]
+    let head = packet.count
+    let delimiter: [UInt8] = [0, 0, 0, 1, 0x09, 0xF0], sps: [UInt8] = [0, 0, 0, 1, 0x67, 0xAA]
+    let pps: [UInt8] = [0, 0, 0, 1, 0x68, 0xBB], slice: [UInt8] = [0, 0, 0, 1, 0x65, 0xCC]
+    packet += delimiter + sps + pps + delimiter + slice
+    packet += [UInt8](repeating: 0xFF, count: 188 - packet.count)
+    let fixed = [UInt8](AccessUnitRepair.repair(Data(packet)))
+    #expect(fixed.count == 188)
+    #expect(Array(fixed[head ..< head + 30]) == delimiter + sps + pps + [0, 0, 0, 0, 0, 0] + slice)
+    #expect(!AccessUnitRepair.needsRepair(Data(fixed)))
+    // A normal stream is left alone.
+    var good = Array(packet[..<head]) + delimiter + sps + pps + slice
+    good += [UInt8](repeating: 0xFF, count: 188 - good.count)
+    #expect(!AccessUnitRepair.needsRepair(Data(good)))
+}
+
+@Test func hevcTransportStreamIsRewrappedAsFragmentedMP4() throws {
+    let url = try #require(Bundle.module.url(forResource: "hevc", withExtension: "ts", subdirectory: "Fixtures"))
+    let segment = try Data(contentsOf: url)
+    #expect(HEVCRepackager.isHEVC(segment))
+    let output = try #require(HEVCRepackager.repackage(segment, sequence: 1))
+    for box in ["ftyp", "moov", "hvc1", "hvcC", "mp4a", "mvex"] {
+        #expect(output.initialization.range(of: Data(box.utf8)) != nil)
+    }
+    #expect(output.fragment.range(of: Data("moof".utf8)) != nil)
+    #expect(output.fragment.range(of: Data("mdat".utf8)) != nil)
+    #expect(!HEVCRepackager.isHEVC(Data(repeating: 0, count: 1000)))
+    #expect(!HEVCRepackager.isHEVC(Data()))
+}

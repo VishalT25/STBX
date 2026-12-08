@@ -22,6 +22,25 @@ public struct RatingsCardView: View {
     }
 }
 
+/// The row that opens a title's version menu.
+struct VersionMenuLabel: View {
+    let value: String
+
+    var body: some View {
+        HStack {
+            Text("Version").foregroundStyle(.secondary)
+            Spacer()
+            Text(value)
+            Image(systemName: "chevron.up.chevron.down").font(.caption.weight(.semibold))
+        }
+        .stbxFont(.body, weight: .medium)
+        .foregroundStyle(.primary)
+        .padding(.horizontal, 18)
+        .frame(minHeight: 52)
+        .stbxGlassSurface(in: Capsule(), interactive: true)
+    }
+}
+
 public struct MovieDetailView: View {
     @Bindable public var appState: STBXAppState
     public let media: UnifiedMediaItem
@@ -98,18 +117,9 @@ public struct MovieDetailView: View {
                     }
                 }
             } label: {
-                HStack {
-                    Text("Version").foregroundStyle(.secondary)
-                    Spacer()
-                    Text(chosen.label)
-                    Image(systemName: "chevron.up.chevron.down").font(.caption.weight(.semibold))
-                }
-                .stbxFont(.body, weight: .medium)
-                .foregroundStyle(.primary)
-                .padding(.horizontal, 18)
-                .frame(minHeight: 52)
-                .stbxGlassSurface(in: Capsule(), interactive: true)
+                VersionMenuLabel(value: chosen.label)
             }
+            .tint(.primary)
         } else if isFindingVersions {
             HStack(spacing: 8) {
                 ProgressView()
@@ -153,6 +163,7 @@ public struct MovieDetailView: View {
                     }
                     .padding(20)
                 }
+                .clipped()
 
                 VStack(alignment: .leading, spacing: 18) {
                     STBXGlassContainer(spacing: 12) {

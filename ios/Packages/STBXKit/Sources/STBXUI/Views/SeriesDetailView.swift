@@ -13,10 +13,54 @@ public struct SeriesDetailView: View {
     @State private var isLoading: Bool = true
     @State private var loadError: String?
     @State private var loadAttempt: Int = 0
+    /// The provider often lists a show several times (languages, re-uploads).
+    @State private var uploads: [StalkerChannel] = []
+    @State private var chosen: StalkerChannel?
 
     public init(appState: STBXAppState, media: UnifiedMediaItem) {
         self.appState = appState
         self.media = media
+        let saved = UserDefaults.standard.data(forKey: Self.choiceKey(media))
+        _chosen = State(initialValue: saved.flatMap { try? JSONDecoder().decode(StalkerChannel.self, from: $0) })
+    }
+
+    private static func choiceKey(_ media: UnifiedMediaItem) -> String { "stbx_show_\(media.canonicalId)" }
+
+    /// The version being browsed and played.
+    private var show: StalkerChannel { chosen ?? media.primaryEdition }
+
+    private var choice: Binding<String> {
+        Binding {
+            show.id
+        } set: { id in
+            guard id != show.id, let picked = uploads.first(where: { $0.id == id }) else { return }
+            chosen = picked
+            UserDefaults.standard.set(try? JSONEncoder().encode(picked), forKey: Self.choiceKey(media))
+            seasons = []
+            isLoading = true
+        }
+    }
+
+    /// "English", then "English (2)" for a second upload in the same language.
+    private func versionName(_ upload: StalkerChannel) -> String {
+        let language = MediaNormalization.statedLanguage(upload.name)
+        let twins = uploads.prefix { $0.id != upload.id }
+            .filter { MediaNormalization.statedLanguage($0.name) == language }.count
+        return twins > 0 ? "\(language) (\(twins + 1))" : language
+    }
+
+    @ViewBuilder
+    private var versionPicker: some View {
+        if uploads.count > 1 {
+            Menu {
+                Picker("Version", selection: choice) {
+                    ForEach(uploads) { Text(versionName($0)).tag($0.id) }
+                }
+            } label: {
+                VersionMenuLabel(value: versionName(show))
+            }
+            .tint(.primary)
+        }
     }
 
     private var activeSeason: StalkerSeriesSeason? {
@@ -53,6 +97,8 @@ public struct SeriesDetailView: View {
                             .stbxGlassButton(prominent: false)
                         }
                     }
+
+                    versionPicker
 
                     if let ratings {
                         RatingsCardView(ratings: ratings)
@@ -98,7 +144,13 @@ public struct SeriesDetailView: View {
         .task {
             scores = await RatingsService.shared.episodeScores(title: media.canonicalTitle)
         }
-        .task(id: loadAttempt) {
+        .task {
+            var found = await appState.uploads(of: media)
+            // A remembered version stays listed even if this search missed it.
+            if let chosen, !found.contains(where: { $0.id == chosen.id }) { found.append(chosen) }
+            uploads = found
+        }
+        .task(id: "\(show.id) \(loadAttempt)") {
             ratings = await RatingsService.shared.getMediaRatings(
                 title: media.canonicalTitle,
                 year: media.year,
@@ -106,7 +158,8 @@ public struct SeriesDetailView: View {
             )
             do {
                 loadError = nil
-                let loaded = try await appState.fetchSeriesDetails(for: media.primaryEdition.id)
+                let loaded = try await appState.fetchSeriesDetails(for: show.id)
+                guard !Task.isCancelled else { return }
                 seasons = loaded
                 if let season = upNext?.seasonNumber ?? loaded.first?.seasonNumber {
                     selectedSeasonNumber = season
@@ -156,12 +209,14 @@ public struct SeriesDetailView: View {
             }
             .padding(20)
         }
+        .clipped()
     }
 
-    private var seriesID: String { media.primaryEdition.id }
-
+    /// Progress follows the show across versions: the latest mark for an episode wins.
     private func mark(_ episode: StalkerSeriesEpisode) -> EpisodeMark? {
-        appState.episodeMark(seriesID: seriesID, episode: episode)
+        let ids = Set((media.editions.map(\.channel) + uploads + [show]).map(\.id))
+        return ids.compactMap { appState.episodeMark(seriesID: $0, episode: episode) }
+            .max { $0.updatedAt < $1.updatedAt }
     }
 
     private var allEpisodes: [StalkerSeriesEpisode] { seasons.flatMap(\.episodes) }
@@ -179,7 +234,7 @@ public struct SeriesDetailView: View {
         let mark = mark(episode)
         Task {
             await appState.playChannel(
-                media.primaryEdition,
+                show,
                 mediaType: .series,
                 resumeSeconds: mark?.watched == false ? mark?.position : nil,
                 episode: episode
@@ -284,12 +339,12 @@ public struct SeriesDetailView: View {
         .accessibilityValue(watched ? "Watched" : partial ? "Partly watched" : "")
         .contextMenu {
             Button(watched ? "Mark as Unwatched" : "Mark as Watched", systemImage: watched ? "circle" : "checkmark.circle") {
-                appState.setWatched(!watched, seriesID: seriesID, episodes: [episode])
+                appState.setWatched(!watched, seriesID: show.id, episodes: [episode])
             }
             Button("Mark This and Earlier as Watched", systemImage: "checkmark.circle.badge.questionmark") {
                 let all = allEpisodes
                 guard let index = all.firstIndex(where: { $0.id == episode.id }) else { return }
-                appState.setWatched(true, seriesID: seriesID, episodes: Array(all[...index]))
+                appState.setWatched(true, seriesID: show.id, episodes: Array(all[...index]))
             }
         }
     }
@@ -298,15 +353,7 @@ public struct SeriesDetailView: View {
         guard let episode = seasons.first(where: { $0.seasonNumber == score.season })?
             .episodes.first(where: { $0.episodeNumber == score.number }) else { return nil }
         return {
-            Task { await appState.playChannel(media.primaryEdition, mediaType: .series, episode: episode) }
+            Task { await appState.playChannel(show, mediaType: .series, episode: episode) }
         }
-    }
-
-    private func ratingColor(_ score: Double) -> Color {
-        if score >= 9.0 { return Color(red: 0.02, green: 0.59, blue: 0.41) }
-        if score >= 8.5 { return Color(red: 0.06, green: 0.72, blue: 0.50) }
-        if score >= 8.0 { return Color(red: 0.25, green: 0.72, blue: 0.25) }
-        if score >= 7.5 { return Color(red: 0.85, green: 0.58, blue: 0.05) }
-        return Color(red: 0.82, green: 0.20, blue: 0.25)
     }
 }

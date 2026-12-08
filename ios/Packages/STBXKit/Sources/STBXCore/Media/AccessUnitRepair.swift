@@ -1,9 +1,14 @@
 import Foundation
 
-/// Some live encoders write the H.264 setup (SPS/PPS) *before* the access unit delimiter, which
-/// must come first. Apple's player then can't attach the setup to the first picture and shows a
-/// frozen frame for 10-15 seconds while sound plays. This moves the delimiter back to the front,
-/// in place: no packet changes size.
+/// Some live encoders misplace the H.264 access unit delimiter around the setup (SPS/PPS), and
+/// Apple's player then can't attach the setup to the first picture: a frozen frame for 10-15
+/// seconds while sound plays. Two forms have been seen:
+///
+/// - setup *before* the delimiter (it must come first): the delimiter is moved to the front;
+/// - a *second* delimiter between setup and picture, splitting them: it is blanked to zeros,
+///   which the byte stream format allows as padding.
+///
+/// Both are done in place: no packet changes size.
 public enum AccessUnitRepair {
     public static func needsRepair(_ segment: Data) -> Bool {
         var copy = [UInt8](segment)
@@ -29,14 +34,21 @@ public enum AccessUnitRepair {
             guard payload < end else { continue }
 
             let units = startCodes(data, payload ..< end)
-            guard let delimiter = units.firstIndex(where: { data[$0.type] & 0x1F == 9 }),
+            let types = units.map { data[$0.type] & 0x1F }
+            guard let delimiter = types.indices.last(where: { types[$0] == 9 }),
                   delimiter > 0, delimiter + 1 < units.count,
-                  data[units[0].type] & 0x1F == 7 else { continue }
-
-            let first = units[0].start
+                  types[..<delimiter].contains(7) else { continue }
             let from = units[delimiter].start
             let to = units[delimiter + 1].start
-            data.replaceSubrange(first ..< to, with: Array(data[from ..< to]) + Array(data[first ..< from]))
+
+            if types[0] == 7 {
+                let first = units[0].start
+                data.replaceSubrange(first ..< to, with: Array(data[from ..< to]) + Array(data[first ..< from]))
+            } else if types[0] == 9 {
+                data.replaceSubrange(from ..< to, with: repeatElement(0, count: to - from))
+            } else {
+                continue
+            }
             repaired += 1
         }
         return repaired

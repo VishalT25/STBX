@@ -585,7 +585,9 @@ public actor StalkerClient {
             params: ["type": "vod", "action": "get_ordered_list", "search": title],
             config: config
         )
-        return parseChannelRows(from: ["js": ["data": rows]], forceVod: true)
+        var json: [String: Any] = ["js": ["data": rows]]
+        json[Self.endpointKey] = sessionCache[sessionKey(for: config)]?.endpoint.absoluteString
+        return parseChannelRows(from: json, forceVod: true)
     }
 
     /// Every playable file of one movie upload.

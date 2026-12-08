@@ -2,89 +2,189 @@ import Foundation
 import Network
 import STBXCore
 
-/// Serves a stream to Apple's player with its faults fixed on the fly (MPEG audio converted,
-/// misordered H.264 setup put right), for streams it would otherwise reject or freeze on. Apple's player only takes HLS segments over HTTP, so this is a loopback
-/// server: `127.0.0.1` only, behind a random path, started the first time it is needed.
+/// Serves a stream to Apple's player with its faults fixed on the fly, for streams it would
+/// otherwise reject, freeze on or play without a picture: MPEG audio is converted, misordered
+/// H.264 setup is put right, and HEVC in transport streams is rewrapped as fragmented MP4.
+/// Apple's player only takes HLS over HTTP, so this is a loopback server: `127.0.0.1` only,
+/// behind a random path, started the first time it is needed.
 actor AudioBridge {
     static let shared = AudioBridge()
+
+    private struct Stream {
+        var video: URL
+        /// The master's subtitle lines and variant line, kept so embedded subtitles survive.
+        var master: [String]?
+        /// Set for HEVC, which is served as fragmented MP4.
+        var initialization: Data?
+        var segments: [Int: URL] = [:]
+        var converter = MPEGAudioConverter()
+        var last: (index: Int, data: Data)?
+    }
 
     private let token = UUID().uuidString
     private var listener: NWListener?
     private var port: UInt16 = 0
-    private var upstream: URL?
-    private var segments: [Int: URL] = [:]
-    private var converter = MPEGAudioConverter()
-    private var last: (index: Int, data: Data)?
+    /// Keyed by the id in the path. More than one, so a preview can't take over a paused movie.
+    private var streams: [String: Stream] = [:]
+    private var order: [String] = []
 
-    /// A local playlist mirroring `url`.
-    func playlist(for url: URL) async throws -> URL {
-        let (text, media) = try await Self.mediaPlaylist(url)
-        guard text.contains("#EXTINF") else { throw URLError(.cannotParseResponse) }
-        upstream = media
-        segments = [:]
-        converter = MPEGAudioConverter()
-        last = nil
-        try await start()
-        return URL(string: "http://127.0.0.1:\(port)/\(token)/\(UUID().uuidString).m3u8")!
+    /// The URL to play: a local one if the stream needs fixing, otherwise `url` itself.
+    func prepared(_ url: URL) async -> URL {
+        guard let source = try? await Self.source(url),
+              let head = try? await Self.head(of: source) else { return url }
+        guard HEVCRepackager.isHEVC(head) || AccessUnitRepair.needsRepair(head) else { return url }
+        return (try? await serve(source, head: head)) ?? url
     }
 
-    private static func fetch(_ url: URL) async throws -> (Data, URL) {
-        var request = URLRequest(url: url, timeoutInterval: 20)
+    /// A local playlist mirroring `url`, whether or not it looks like it needs one.
+    func playlist(for url: URL) async throws -> URL {
+        let source = try await Self.source(url)
+        return try await serve(source, head: try await Self.head(of: source))
+    }
+
+    private func serve(_ source: Source, head: Data) async throws -> URL {
+        var stream = Stream(video: source.video, master: source.master)
+        if HEVCRepackager.isHEVC(head) {
+            // The setup record needs the first picture and some sound: read further in.
+            var converter = MPEGAudioConverter()
+            let longer = try await Self.fetch(source.segment, first: 2 << 20).0
+            guard let output = HEVCRepackager.repackage(converter.convert(longer), sequence: 1) else {
+                throw URLError(.cannotDecodeContentData)
+            }
+            stream.initialization = output.initialization
+        }
+        try await start()
+        let id = UUID().uuidString
+        streams[id] = stream
+        order.append(id)
+        if order.count > 3 { streams[order.removeFirst()] = nil }
+        let entry = source.master == nil ? "video.m3u8" : "master.m3u8"
+        return URL(string: "http://127.0.0.1:\(port)/\(token)/\(id)/\(entry)")!
+    }
+
+    // MARK: - Upstream
+
+    private struct Source {
+        var video: URL
+        var master: [String]?
+        var segment: URL
+    }
+
+    private static func fetch(_ url: URL, first bytes: Int? = nil) async throws -> (Data, URL) {
+        var request = URLRequest(url: url, timeoutInterval: bytes == nil ? 20 : 8)
         request.setValue(StalkerCrypto.magUserAgent, forHTTPHeaderField: "User-Agent")
+        if let bytes { request.setValue("bytes=0-\(bytes - 1)", forHTTPHeaderField: "Range") }
         let (data, response) = try await URLSession.shared.data(for: request)
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        guard let status = (response as? HTTPURLResponse)?.statusCode, status == 200 || status == 206 else {
+            throw URLError(.badServerResponse)
+        }
         return (data, response.url ?? url)
     }
 
-    /// Follows a master playlist to its first rendition.
-    private static func mediaPlaylist(_ url: URL) async throws -> (String, URL) {
-        let (data, final) = try await fetch(url)
-        let text = String(decoding: data, as: UTF8.self)
-        guard text.contains("#EXT-X-STREAM-INF"),
-              let line = text.split(whereSeparator: \.isNewline).first(where: { !$0.hasPrefix("#") }),
-              let next = URL(string: String(line), relativeTo: final) else { return (text, final) }
-        let (inner, innerURL) = try await fetch(next.absoluteURL)
-        return (String(decoding: inner, as: UTF8.self), innerURL)
+    private static func lines(_ data: Data) -> [String] {
+        String(decoding: data, as: UTF8.self).split(whereSeparator: \.isNewline).map(String.init)
     }
+
+    /// Follows a master playlist to its first rendition.
+    private static func source(_ url: URL) async throws -> Source {
+        var (data, final) = try await fetch(url)
+        var text = lines(data)
+        var master: [String]?
+        if let variant = text.firstIndex(where: { $0.hasPrefix("#EXT-X-STREAM-INF") }) {
+            guard let line = text[variant...].first(where: { !$0.hasPrefix("#") }),
+                  let next = URL(string: line, relativeTo: final) else { throw URLError(.cannotParseResponse) }
+            let subtitles = text.filter { $0.hasPrefix("#EXT-X-MEDIA:") && $0.contains("TYPE=SUBTITLES") }
+            if !subtitles.isEmpty {
+                master = subtitles.map { absolute($0, relativeTo: final) } + [text[variant]]
+            }
+            (data, final) = try await fetch(next.absoluteURL)
+            text = lines(data)
+        }
+        // Look at where playback starts: a movie's first segment (its last can be silent
+        // credits), a live window's newest. Already fragmented MP4 needs nothing from here.
+        let segments = text.filter { !$0.hasPrefix("#") }
+        let complete = text.contains { $0 == "#EXT-X-ENDLIST" || $0 == "#EXT-X-PLAYLIST-TYPE:VOD" }
+        guard !text.contains(where: { $0.hasPrefix("#EXT-X-MAP") }),
+              let line = complete ? segments.first : segments.last,
+              let segment = URL(string: line, relativeTo: final) else { throw URLError(.cannotParseResponse) }
+        return Source(video: final, master: master, segment: segment.absoluteURL)
+    }
+
+    /// Enough of a segment to tell what is in it.
+    private static func head(of source: Source) async throws -> Data {
+        try await fetch(source.segment, first: 1 << 18).0
+    }
+
+    private static func absolute(_ line: String, relativeTo base: URL) -> String {
+        guard let start = line.range(of: "URI=\""),
+              let end = line[start.upperBound...].firstIndex(of: "\""),
+              let url = URL(string: String(line[start.upperBound ..< end]), relativeTo: base) else { return line }
+        return line.replacingCharacters(in: start.upperBound ..< end, with: url.absoluteString)
+    }
+
+    // MARK: - Responses
 
     /// The upstream playlist with every segment pointed back here. Re-read on each request,
     /// so a live window keeps moving.
-    private func localPlaylist() async throws -> Data {
-        guard let upstream else { throw URLError(.resourceUnavailable) }
+    private func videoPlaylist(_ id: String) async throws -> Data {
+        guard let upstream = streams[id]?.video else { throw URLError(.resourceUnavailable) }
         let (data, final) = try await Self.fetch(upstream)
+        let fragmented = streams[id]?.initialization != nil
         var sequence = 0
-        let lines = String(decoding: data, as: UTF8.self).split(whereSeparator: \.isNewline).map { line -> String in
+        var output: [String] = []
+        for line in Self.lines(data) {
             if line.hasPrefix("#EXT-X-MEDIA-SEQUENCE:") {
                 sequence = Int(line.drop { $0 != ":" }.dropFirst()) ?? 0
             }
-            guard !line.hasPrefix("#"), let url = URL(string: String(line), relativeTo: final) else { return String(line) }
-            segments[sequence] = url.absoluteURL
-            defer { sequence += 1 }
-            return "\(sequence).ts"
+            if fragmented, line.hasPrefix("#EXT-X-VERSION") { continue }
+            if line.hasPrefix("#") {
+                output.append(line)
+                if fragmented, line == "#EXTM3U" {
+                    output += ["#EXT-X-VERSION:7", "#EXT-X-MAP:URI=\"init.mp4\""]
+                }
+            } else if let url = URL(string: line, relativeTo: final) {
+                streams[id]?.segments[sequence] = url.absoluteURL
+                output.append("\(sequence).\(fragmented ? "m4s" : "ts")")
+                sequence += 1
+            }
         }
-        return Data(lines.joined(separator: "\n").utf8)
+        return Data(output.joined(separator: "\n").utf8)
     }
 
-    /// Whether the newest segment starts with the misordering `AccessUnitRepair` fixes.
-    func isMisordered(_ url: URL) async -> Bool {
-        guard let (text, media) = try? await Self.mediaPlaylist(url),
-              let line = text.split(whereSeparator: \.isNewline).last(where: { !$0.hasPrefix("#") }),
-              let segment = URL(string: String(line), relativeTo: media) else { return false }
-        var request = URLRequest(url: segment.absoluteURL, timeoutInterval: 6)
-        request.setValue(StalkerCrypto.magUserAgent, forHTTPHeaderField: "User-Agent")
-        request.setValue("bytes=0-131071", forHTTPHeaderField: "Range")
-        guard let (data, _) = try? await URLSession.shared.data(for: request) else { return false }
-        return AccessUnitRepair.needsRepair(data)
-    }
-
-    private func segment(_ index: Int) async throws -> Data {
+    private func segment(_ index: Int, of id: String) async throws -> Data {
         // The player may ask twice; converting twice would disturb the running audio clock.
-        if let last, last.index == index { return last.data }
-        guard let url = segments[index] else { throw URLError(.resourceUnavailable) }
+        if let last = streams[id]?.last, last.index == index { return last.data }
+        guard let url = streams[id]?.segments[index] else { throw URLError(.resourceUnavailable) }
         let (data, _) = try await Self.fetch(url)
-        let converted = converter.convert(AccessUnitRepair.repair(data))
-        last = (index, converted)
-        return converted
+        guard var stream = streams[id] else { throw URLError(.resourceUnavailable) }
+        var result = stream.converter.convert(AccessUnitRepair.repair(data))
+        if stream.initialization != nil {
+            guard let output = HEVCRepackager.repackage(result, sequence: index + 1) else {
+                throw URLError(.cannotDecodeContentData)
+            }
+            result = output.fragment
+        }
+        stream.last = (index, result)
+        streams[id] = stream
+        return result
+    }
+
+    private func body(for id: String, name: String) async -> (Data, type: String)? {
+        guard let stream = streams[id] else { return nil }
+        let playlist = "application/vnd.apple.mpegurl"
+        switch name {
+        case "master.m3u8":
+            let text = ["#EXTM3U"] + (stream.master ?? []) + ["video.m3u8"]
+            return (Data(text.joined(separator: "\n").utf8), playlist)
+        case "video.m3u8":
+            return (try? await videoPlaylist(id)).map { ($0, playlist) }
+        case "init.mp4":
+            return stream.initialization.map { ($0, "video/mp4") }
+        default:
+            guard let index = name.split(separator: ".").first.flatMap({ Int($0) }),
+                  let data = try? await segment(index, of: id) else { return nil }
+            return (data, stream.initialization == nil ? "video/mp2t" : "video/mp4")
+        }
     }
 
     // MARK: - Server
@@ -120,21 +220,12 @@ actor AudioBridge {
     }
 
     private func respond(to request: String, on connection: NWConnection) async {
-        let path = request.split(separator: " ").dropFirst().first.map(String.init) ?? ""
-        let name = path.split(separator: "/").last.map(String.init) ?? ""
-        var body: Data?
-        var type = "application/vnd.apple.mpegurl"
-        if path.hasPrefix("/\(token)/") {
-            if name.hasSuffix(".m3u8") {
-                body = try? await localPlaylist()
-            } else if let index = Int(name.dropLast(3)) {
-                body = try? await segment(index)
-                type = "video/mp2t"
-            }
-        }
-        let head = "HTTP/1.1 \(body == nil ? "404 Not Found" : "200 OK")\r\nContent-Type: \(type)\r\n"
-            + "Content-Length: \(body?.count ?? 0)\r\nConnection: close\r\n\r\n"
+        let path = request.split(separator: " ").dropFirst().first?.split(separator: "/").map(String.init) ?? []
+        let found = path.count == 3 && path[0] == token ? await body(for: path[1], name: path[2]) : nil
+        let head = "HTTP/1.1 \(found == nil ? "404 Not Found" : "200 OK")\r\n"
+            + "Content-Type: \(found?.type ?? "text/plain")\r\n"
+            + "Content-Length: \(found?.0.count ?? 0)\r\nConnection: close\r\n\r\n"
         connection.send(content: Data(head.utf8), completion: .idempotent)
-        connection.send(content: body ?? Data(), completion: .contentProcessed { _ in connection.cancel() })
+        connection.send(content: found?.0 ?? Data(), completion: .contentProcessed { _ in connection.cancel() })
     }
 }

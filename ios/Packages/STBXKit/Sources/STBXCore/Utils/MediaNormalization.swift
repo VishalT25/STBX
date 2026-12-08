@@ -106,6 +106,13 @@ public enum MediaNormalization {
     private struct ParsedTitleBox { let value: ParsedTitle }
     private static let titleMemo = MemoCache<ParsedTitleBox>(countLimit: 40_000)
 
+    /// The language an upload says it is in, as written: "Breaking Bad (Urdu)" is "Urdu".
+    public static func statedLanguage(_ rawTitle: String) -> String {
+        let tag = rawTitle.split(separator: "(").dropFirst().last?.prefix { $0 != ")" }
+        if let tag, tag.count > 2, tag.allSatisfy({ $0.isLetter }) { return tag.capitalized }
+        return parseTitle(rawTitle).language.name
+    }
+
     public static func parseTitle(_ rawTitle: String) -> ParsedTitle {
         titleMemo.value(for: rawTitle) { ParsedTitleBox(value: computeTitle(rawTitle)) }.value
     }

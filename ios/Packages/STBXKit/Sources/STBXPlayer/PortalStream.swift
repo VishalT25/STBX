@@ -16,11 +16,9 @@ public enum PortalStream {
         return AVPlayerItem(asset: AVURLAsset(url: url, options: options))
     }
 
-    /// The URL to actually play. Live streams with misordered video setup go through the bridge.
-    public static func prepared(live url: URL) async -> URL {
-        guard await AudioBridge.shared.isMisordered(url),
-              let repaired = try? await AudioBridge.shared.playlist(for: url) else { return url }
-        return repaired
+    /// The URL to actually play. Streams Apple's player can't handle as served go through the bridge.
+    public static func prepared(_ url: URL) async -> URL {
+        await AudioBridge.shared.prepared(url)
     }
 
     /// What to tell the viewer when a stream fails.

@@ -501,7 +501,7 @@ public final class STBXAppState {
                 url = nil
             }
             guard let url else { return .unavailable("No stream link for this channel.") }
-            let playable = await PortalStream.prepared(live: url)
+            let playable = await PortalStream.prepared(url)
             return .item(PortalStream.item(url: playable, macAddress: activeMacAddress()))
         } catch {
             return .unavailable(error.localizedDescription)
@@ -646,6 +646,14 @@ public final class STBXAppState {
                     mediaType: playback.currentMediaType == .series ? .series : .vod
                 )
                 remember(channel, on: item)
+                if playback.currentMediaType == .series {
+                    let title = MediaNormalization.parseTitle(channel.name).cleanTitle
+                    let others = watchProgress.filter {
+                        $0.mediaTypeRaw == item.mediaTypeRaw && MediaNormalization.parseTitle($0.title).cleanTitle == title
+                    }
+                    others.forEach(modelContext.delete)
+                    watchProgress.removeAll { old in others.contains { $0 === old } }
+                }
                 modelContext.insert(item)
                 watchProgress.insert(item, at: 0)
                 try? modelContext.save()
@@ -664,21 +672,25 @@ public final class STBXAppState {
         UserDefaults.standard.set(Array(brokenFiles), forKey: Self.brokenKey)
     }
 
-    /// Every file of every upload of this movie: what's already loaded plus a title search.
-    public func versions(of media: UnifiedMediaItem) async -> [MovieVersion] {
+    /// Every upload of this title: what's already loaded plus a title search.
+    public func uploads(of media: UnifiedMediaItem) async -> [StalkerChannel] {
         guard !isDemoActive, let config = currentConfig() else { return [] }
         let found = (try? await StalkerClient.shared.movieUploads(config: config, title: media.canonicalTitle)) ?? []
         let matches = found.filter { channel in
             let parsed = MediaNormalization.parseTitle(channel.name)
-            return !channel.isSeries
+            return channel.isSeries == media.isSeries
                 && parsed.cleanTitle.caseInsensitiveCompare(media.canonicalTitle) == .orderedSame
-                && (media.year == nil || (channel.year ?? parsed.year).map { $0 == media.year } ?? true)
+                && (media.year == nil || (channel.year?.nilIfBlank ?? parsed.year).map { $0 == media.year } ?? true)
         }
         var seen = Set<String>()
-        let uploads = (media.editions.map(\.channel) + matches).filter { seen.insert($0.id).inserted }.prefix(24)
+        return Array((media.editions.map(\.channel) + matches).filter { seen.insert($0.id).inserted }.prefix(24))
+    }
 
+    /// Every file of every upload of this movie.
+    public func versions(of media: UnifiedMediaItem) async -> [MovieVersion] {
+        guard !isDemoActive, let config = currentConfig() else { return [] }
         var versions: [MovieVersion] = []
-        for upload in uploads {
+        for upload in await uploads(of: media) {
             versions += (try? await StalkerClient.shared.movieVersions(config: config, upload: upload)) ?? []
         }
         return versions
