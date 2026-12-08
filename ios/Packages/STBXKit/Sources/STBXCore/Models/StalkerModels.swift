@@ -268,6 +268,11 @@ public struct SubtitleLanguage: Identifiable, Hashable, Sendable {
         ("kor", "Korean", "ko")
     ].map { SubtitleLanguage(code: $0.0, name: $0.1, short: $0.2) }
 
+    /// The same language as OpenSubtitles.com spells it.
+    static func apiCode(_ code: String) -> String {
+        code == "por" ? "pt-br,pt-pt" : all.first { $0.code == code }?.short ?? code
+    }
+
     public static func named(_ code: String) -> String { all.first { $0.code == code }?.name ?? code }
 
     /// Whether a track tagged `locale` ("en-US", "eng") is in this language.
@@ -277,29 +282,11 @@ public struct SubtitleLanguage: Identifiable, Hashable, Sendable {
     }
 }
 
-public struct SubtitleResult: Identifiable, Codable, Hashable, Sendable {
-    public let id: String
+public struct SubtitleResult: Identifiable, Hashable, Sendable {
+    /// The service's file id.
+    public let id: Int
     public let fileName: String
-    public let languageName: String
     public let languageCode: String
-    public let downloadURL: String
-    public let downloadCount: Int
-
-    public init(
-        id: String,
-        fileName: String,
-        languageName: String,
-        languageCode: String,
-        downloadURL: String,
-        downloadCount: Int = 0
-    ) {
-        self.id = id
-        self.fileName = fileName
-        self.languageName = languageName
-        self.languageCode = languageCode
-        self.downloadURL = downloadURL
-        self.downloadCount = downloadCount
-    }
 }
 
 public struct SubtitleCue: Identifiable, Codable, Hashable, Sendable {

@@ -51,32 +51,13 @@ public enum SubtitleEngine {
         return cues.sorted { $0.start < $1.start }
     }
 
-    /// Subtitle files arrive gzipped or plain, in UTF-8, UTF-16 or a legacy Western encoding.
+    /// Subtitle files come in UTF-8, UTF-16 or a legacy Western encoding.
     public static func decode(_ data: Data) -> String {
-        let plain = gunzip(data) ?? data
-        if plain.starts(with: [0xFF, 0xFE]) || plain.starts(with: [0xFE, 0xFF]),
-           let text = String(data: plain, encoding: .utf16) { return text }
-        return String(data: plain, encoding: .utf8)
-            ?? String(data: plain, encoding: .windowsCP1252)
-            ?? String(decoding: plain, as: UTF8.self)
-    }
-
-    /// Nil when `data` isn't gzip. Walks the optional header fields: files often embed their
-    /// name, so the compressed stream does not start at a fixed offset.
-    static func gunzip(_ data: Data) -> Data? {
-        let bytes = [UInt8](data)
-        guard bytes.count > 18, bytes[0] == 0x1F, bytes[1] == 0x8B, bytes[2] == 8 else { return nil }
-        let flags = bytes[3]
-        var offset = 10
-        if flags & 0x04 != 0 { offset += 2 + Int(bytes[offset]) + Int(bytes[offset + 1]) << 8 }
-        for flag: UInt8 in [0x08, 0x10] where flags & flag != 0 {
-            while offset < bytes.count, bytes[offset] != 0 { offset += 1 }
-            offset += 1
-        }
-        if flags & 0x02 != 0 { offset += 2 }
-        guard offset < bytes.count - 8 else { return nil }
-        // `.zlib` here means raw DEFLATE, which is what gzip wraps.
-        return try? (Data(bytes[offset ..< bytes.count - 8]) as NSData).decompressed(using: .zlib) as Data
+        if data.starts(with: [0xFF, 0xFE]) || data.starts(with: [0xFE, 0xFF]),
+           let text = String(data: data, encoding: .utf16) { return text }
+        return String(data: data, encoding: .utf8)
+            ?? String(data: data, encoding: .windowsCP1252)
+            ?? String(decoding: data, as: UTF8.self)
     }
 
     public static func convertSrtToVtt(_ srtText: String) -> String {
@@ -137,8 +118,12 @@ public enum SubtitleEngine {
     }
 }
 
+/// OpenSubtitles.com. Searching is free; downloads count against a daily allowance, so each
+/// file is kept and watching something again costs nothing.
 public actor SubtitleService {
     public static let shared = SubtitleService()
+
+    private static let api = "https://api.opensubtitles.com/api/v1/"
 
     private let session: URLSession = {
         let config = URLSessionConfiguration.ephemeral
@@ -147,28 +132,52 @@ public actor SubtitleService {
     }()
 
     /// The files for one film or episode, best first. `language` is an ISO 639-2 code ("eng").
-    /// `duration` and `frameRate` describe the video, so files timed for another cut sink.
-    /// Throws when the service can't be reached.
     public func search(
-        title: String, season: Int?, episode: Int?, language: String,
-        duration: Double? = nil, frameRate: Double? = nil
+        title: String, year: String? = nil, season: Int?, episode: Int?, language: String,
+        frameRate: Double? = nil
     ) async throws -> [SubtitleResult] {
         let query = Self.clean(title)
-        var allowed = CharacterSet.urlPathAllowed
-        allowed.remove("/")
-        guard let encoded = query.addingPercentEncoding(withAllowedCharacters: allowed), !encoded.isEmpty else { return [] }
+        guard !query.isEmpty, var url = URLComponents(string: Self.api + "subtitles") else { return [] }
+        // The service wants lowercase parameters in alphabetical order.
+        url.queryItems = [
+            episode.map { URLQueryItem(name: "episode_number", value: String($0)) },
+            URLQueryItem(name: "languages", value: SubtitleLanguage.apiCode(language)),
+            URLQueryItem(name: "query", value: query),
+            season.map { URLQueryItem(name: "season_number", value: String($0)) }
+        ].compactMap { $0 }
+        guard let address = url.url else { return [] }
 
-        // The service requires these path parameters in alphabetical order.
-        var path = ""
-        if let episode { path += "episode-\(episode)/" }
-        path += "query-\(encoded)/"
-        if let season { path += "season-\(season)/" }
-        path += "sublanguageid-\(language)"
-        guard let url = URL(string: "https://rest.opensubtitles.org/search/\(path)") else { return [] }
+        let data = try await send(URLRequest(url: address))
+        let rows = try JSONDecoder().decode(SearchPage.self, from: data).data.map(\.attributes)
+        return Self.ranked(rows, title: query, year: year.flatMap { Int($0) }, language: language, frameRate: frameRate)
+    }
 
-        let data = try await fetch(url)
-        let rows = (try JSONSerialization.jsonObject(with: data) as? [[String: Any]]) ?? []
-        return Self.ranked(rows, title: query, language: language, duration: duration, frameRate: frameRate)
+    struct SearchPage: Decodable {
+        struct Row: Decodable { let attributes: Attributes }
+        let data: [Row]
+    }
+
+    struct Attributes: Decodable {
+        struct File: Decodable {
+            let file_id: Int
+            let file_name: String?
+        }
+        struct Feature: Decodable {
+            let title: String?
+            let parent_title: String?
+            let year: Int?
+        }
+        var download_count: Int?
+        var hearing_impaired: Bool?
+        var fps: Double?
+        var ratings: Double?
+        var from_trusted: Bool?
+        var foreign_parts_only: Bool?
+        var ai_translated: Bool?
+        var machine_translated: Bool?
+        var nb_cd: Int?
+        var feature_details: Feature?
+        var files: [File]
     }
 
     static func clean(_ title: String) -> String {
@@ -179,69 +188,67 @@ public actor SubtitleService {
             .lowercased()
     }
 
-    /// Accuracy first (right film, ends where the video does, same frame rate), then how much
-    /// people trust it. Files that can't work (forced-only, split in parts, reported bad) are dropped.
+    /// Accuracy first (right title and year, same frame rate, written by a person), then how much
+    /// people trust it. Files that can't work (forced-only, split in parts) are dropped.
     static func ranked(
-        _ rows: [[String: Any]], title: String, language: String, duration: Double?, frameRate: Double?
+        _ rows: [Attributes], title: String, year: Int?, language: String, frameRate: Double?
     ) -> [SubtitleResult] {
         let scored = rows.compactMap { row -> (key: [Double], result: SubtitleResult)? in
-            func text(_ key: String) -> String { (row[key] as? String) ?? "" }
-            func number(_ key: String) -> Double { Double(text(key)) ?? 0 }
             func flag(_ truth: Bool) -> Double { truth ? 1 : 0 }
+            guard let file = row.files.first, row.foreign_parts_only != true, (row.nb_cd ?? 1) <= 1 else { return nil }
 
-            guard let id = row["IDSubtitleFile"] as? String,
-                  let link = row["SubDownloadLink"] as? String,
-                  ["srt", "vtt", ""].contains(text("SubFormat").lowercased()),
-                  text("SubForeignPartsOnly") != "1", text("SubBad") != "1", number("SubSumCD") <= 1 else { return nil }
-
-            let end = text("SubLastTS").split(separator: ":").reduce(0) { $0 * 60 + (Double($1) ?? 0) }
-            // Dialogue stops before the credits do, never after the video.
-            let fits = duration.map { end > $0 * 0.75 && end < $0 + 30 } ?? true
-            let rate = number("MovieFPS")
-            let sameRate = frameRate.map { rate == 0 || abs(rate - $0) < 0.5 } ?? true
-            let trust = log10(number("SubDownloadsCnt") + 1)
-                + flag(text("SubFromTrusted") == "1") + number("SubRating") / 10
-
-            let result = SubtitleResult(
-                id: id,
-                fileName: (row["SubFileName"] as? String) ?? "Subtitles",
-                languageName: (row["LanguageName"] as? String) ?? language,
-                languageCode: language,
-                downloadURL: link,
-                downloadCount: Int(number("SubDownloadsCnt"))
-            )
+            let feature = row.feature_details
+            let name = clean(feature?.parent_title ?? feature?.title ?? "")
+            let rate = row.fps ?? 0
             let key = [
-                flag(clean(text("MovieName")) == title || !text("SeriesSeason").isEmpty && text("SeriesSeason") != "0"),
-                flag(fits), flag(sameRate),
-                flag(text("SubAutoTranslation") != "1"),
-                flag(text("SubHearingImpaired") != "1"),
-                trust
+                flag(name == title),
+                // An episode's year is its own, not the show's.
+                flag(feature?.parent_title != nil || year == nil || feature?.year == year),
+                flag(frameRate.map { rate == 0 || abs(rate - $0) < 0.5 } ?? true),
+                flag(row.ai_translated != true && row.machine_translated != true),
+                flag(row.hearing_impaired != true),
+                log10(Double(row.download_count ?? 0) + 1) + flag(row.from_trusted == true) + (row.ratings ?? 0) / 10
             ]
-            return (key, result)
+            return (key, SubtitleResult(id: file.file_id, fileName: file.file_name ?? "Subtitles", languageCode: language))
         }
         return scored.sorted { $1.key.lexicographicallyPrecedes($0.key) }.prefix(15).map(\.result)
     }
 
-    public func downloadCues(from link: String) async throws -> [SubtitleCue] {
-        guard let url = URL(string: link) else { throw StalkerError.notFound("That subtitle link is invalid.") }
-        let cues = SubtitleEngine.parseCues(from: SubtitleEngine.decode(try await fetch(url)))
+    public func cues(for result: SubtitleResult) async throws -> [SubtitleCue] {
+        let file = URL.cachesDirectory.appending(path: "subtitle-\(result.id).srt")
+        if let saved = try? Data(contentsOf: file) {
+            return SubtitleEngine.parseCues(from: SubtitleEngine.decode(saved))
+        }
+        struct Link: Decodable { let link: URL }
+        var request = URLRequest(url: URL(string: Self.api + "download")!)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: ["file_id": result.id, "sub_format": "srt"])
+        let link = try JSONDecoder().decode(Link.self, from: try await send(request)).link
+        let (data, _) = try await session.data(from: link)
+        let cues = SubtitleEngine.parseCues(from: SubtitleEngine.decode(data))
         guard !cues.isEmpty else { throw StalkerError.decodingError("That file has no readable subtitles. Try another.") }
+        try? data.write(to: file, options: .atomic)
         return cues
     }
 
-    /// One retry: the free service drops requests now and then.
-    private func fetch(_ url: URL) async throws -> Data {
-        var request = URLRequest(url: url)
-        request.setValue("TemporaryUserAgent", forHTTPHeaderField: "User-Agent")
-        var status = 0
-        for attempt in 0..<2 {
-            if attempt > 0 { try await Task.sleep(for: .seconds(1)) }
-            guard let (data, response) = try? await session.data(for: request) else { continue }
-            status = (response as? HTTPURLResponse)?.statusCode ?? 0
-            if status == 200 { return data }
+    private func send(_ request: URLRequest) async throws -> Data {
+        let info = Bundle.main.infoDictionary
+        guard let key = info?["OpenSubtitlesAPIKey"] as? String, !key.isEmpty else {
+            throw StalkerError.networkError("Online subtitles aren't set up in this build.")
         }
-        throw StalkerError.networkError(status == 0
-            ? "Couldn't reach the subtitle service."
-            : "The subtitle service answered with error \(status). Try again in a moment.")
+        var request = request
+        request.setValue(key, forHTTPHeaderField: "Api-Key")
+        request.setValue("STBX v\(info?["CFBundleShortVersionString"] as? String ?? "1.0")", forHTTPHeaderField: "User-Agent")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        guard let (data, response) = try? await session.data(for: request) else {
+            throw StalkerError.networkError("Couldn't reach the subtitle service.")
+        }
+        switch (response as? HTTPURLResponse)?.statusCode ?? 0 {
+        case 200: return data
+        case 406: throw StalkerError.networkError("Today's subtitle download limit is used up. It resets at midnight UTC.")
+        case 429: throw StalkerError.networkError("The subtitle service is busy. Try again in a moment.")
+        case let status: throw StalkerError.networkError("The subtitle service answered with error \(status).")
+        }
     }
 }

@@ -20,6 +20,7 @@
 		4E8F48B7D5AEDDD8ADB8E5F6 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		79A4D3730F92583ADF698A18 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		A5F7D89B9CDEE2F312EB98AF /* STBX.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = STBX.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		ADEFAA68FC74C826C58E739B /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
 		E954CC57A321B2B18E72BF8F /* STBXKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = STBXKit; path = Packages/STBXKit; sourceTree = SOURCE_ROOT; };
 		EE0A7E78E7361130682971FE /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -57,10 +58,20 @@
 		3EB8A35C39B48EF6C9DAB28E = {
 			isa = PBXGroup;
 			children = (
+				6B15B4AC2D16DE323DCB8D94 /* ios */,
 				3B51B806DB1F1931C3D72996 /* Packages */,
 				FFCF0023EF2861249A23DC3D /* STBX */,
 				1D0E038C75C25BB3510BDB09 /* Products */,
 			);
+			sourceTree = "<group>";
+		};
+		6B15B4AC2D16DE323DCB8D94 /* ios */ = {
+			isa = PBXGroup;
+			children = (
+				ADEFAA68FC74C826C58E739B /* Config.xcconfig */,
+			);
+			name = ios;
+			path = .;
 			sourceTree = "<group>";
 		};
 		FFCF0023EF2861249A23DC3D /* STBX */ = {
@@ -162,6 +173,7 @@
 /* Begin XCBuildConfiguration section */
 		4BB24075A775A9632E40997B /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = ADEFAA68FC74C826C58E739B /* Config.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -265,6 +277,7 @@
 		};
 		D5BDB41D2F23BC7BA4D96B28 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = ADEFAA68FC74C826C58E739B /* Config.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;

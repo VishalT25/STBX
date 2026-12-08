@@ -503,21 +503,21 @@ public final class PlaybackCoordinator: NSObject {
         preferredSubtitleLanguage = language
         let query = subtitleQuery
         apply(name: SubtitleLanguage.named(language)) { [weak self] in
-            // The video's length is what tells the right cut from the wrong one.
+            // Once the video is going, its frame rate is known, which tells releases apart.
             for _ in 0..<40 where (self?.duration ?? 0) <= 0 {
                 try await Task.sleep(for: .milliseconds(250))
             }
             let track = self?.player?.currentItem?.tracks.map { Double($0.currentVideoFrameRate) }.max()
             let matches = try await SubtitleService.shared.search(
-                title: query.title, season: query.season, episode: query.episode, language: language,
-                duration: self?.duration, frameRate: track.flatMap { $0 > 0 ? $0 : nil }
+                title: query.title, year: self?.currentChannel?.year, season: query.season, episode: query.episode,
+                language: language, frameRate: track.flatMap { $0 > 0 ? $0 : nil }
             )
             try Task.checkCancellation()
             guard !matches.isEmpty else {
                 throw StalkerError.notFound("No \(SubtitleLanguage.named(language)) subtitles found for this title.")
             }
             self?.onlineMatches = matches
-            return try await SubtitleService.shared.downloadCues(from: matches[0].downloadURL)
+            return try await SubtitleService.shared.cues(for: matches[0])
         }
     }
 
@@ -530,7 +530,7 @@ public final class PlaybackCoordinator: NSObject {
         apply(name: SubtitleLanguage.named(language)) { [weak self] in
             self?.onlineMatches = matches
             self?.matchIndex = next
-            return try await SubtitleService.shared.downloadCues(from: matches[next].downloadURL)
+            return try await SubtitleService.shared.cues(for: matches[next])
         }
     }
 

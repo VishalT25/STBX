@@ -122,9 +122,6 @@ import Testing
     // Western legacy encoding.
     let latin = try #require("1\n00:00:01,000 --> 00:00:02,000\nCafé\n".data(using: .windowsCP1252))
     #expect(SubtitleEngine.parseCues(from: SubtitleEngine.decode(latin)).first?.text == "Café")
-    // gzip with an embedded file name, the shape the subtitle service sends.
-    let gz = try #require(Data(base64Encoded: "H4sICAAAAAAC/2Euc3J0ADPkMjCwAiFDHQMDAwVdXTsFqIARSIDLIzUnJ5+LCwCrcQRnJwAAAA=="))
-    #expect(SubtitleEngine.parseCues(from: SubtitleEngine.decode(gz)).first?.text == "Hello")
 }
 
 @Test func mp2AudioBecomesAACAndVideoIsUntouched() throws {
@@ -220,21 +217,17 @@ import Testing
     #expect(!HEVCRepackager.isHEVC(Data()))
 }
 
-@Test func subtitlesThatFitTheVideoRankAboveMorePopularOnes() {
-    func row(_ id: String, end: String, downloads: String, extra: [String: String] = [:]) -> [String: Any] {
-        var row = ["IDSubtitleFile": id, "SubDownloadLink": "x", "SubFormat": "srt", "MovieName": "Inception",
-                   "SubLastTS": end, "SubDownloadsCnt": downloads, "SubSumCD": "1"]
-        row.merge(extra) { $1 }
-        return row
+@Test func subtitlesForTheRightReleaseRankAboveMorePopularOnes() throws {
+    func row(_ id: Int, _ extra: String) -> String {
+        #"{"attributes":{"files":[{"file_id":\#(id)}],"feature_details":{"title":"Inception","year":2010},\#(extra)}}"#
     }
-    let ranked = SubtitleService.ranked(
-        [
-            row("othercut", end: "02:40:00", downloads: "900000"),
-            row("fits", end: "02:20:00", downloads: "10"),
-            row("popular", end: "02:20:00", downloads: "5000"),
-            row("forced", end: "02:20:00", downloads: "999999", extra: ["SubForeignPartsOnly": "1"]),
-        ],
-        title: "inception", language: "eng", duration: 8880, frameRate: nil
-    )
-    #expect(ranked.map(\.id) == ["popular", "fits", "othercut"])
+    let json = #"{"data":["# + [
+        row(1, #""download_count":900000,"fps":25.0"#),
+        row(2, #""download_count":10,"fps":23.976"#),
+        row(3, #""download_count":5000,"fps":23.976"#),
+        row(4, #""download_count":999999,"fps":23.976,"foreign_parts_only":true"#),
+    ].joined(separator: ",") + "]}"
+    let rows = try JSONDecoder().decode(SubtitleService.SearchPage.self, from: Data(json.utf8)).data.map(\.attributes)
+    let ranked = SubtitleService.ranked(rows, title: "inception", year: 2010, language: "eng", frameRate: 23.976)
+    #expect(ranked.map(\.id) == [3, 2, 1])
 }

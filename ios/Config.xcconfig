@@ -1,0 +1,3 @@
+// Keys live in Secrets.xcconfig, which git ignores (this repository is public).
+// Create it with: OPENSUBTITLES_API_KEY = your-key
+#include? "Secrets.xcconfig"
