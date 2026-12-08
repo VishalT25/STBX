@@ -75,6 +75,8 @@ final class PlaybackCoordinator: NSObject {
     func configureAudioSession() {
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.playback, mode: .moviePlayback, policy: .longFormVideo)
+        // Lets surround and Atmos through to AirPods spatial audio and AirPlay receivers.
+        try? session.setSupportsMultichannelContent(true)
         try? session.setActive(true)
         guard routeObserver == nil else { return }
         routeObserver = NotificationCenter.default.addObserver(

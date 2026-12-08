@@ -216,6 +216,14 @@ import Testing
     #expect(!HEVCRepackager.isHEVC(Data()))
 }
 
+@Test(arguments: [("hevc_ac3", "ac-3", "dac3"), ("hevc_eac3", "ec-3", "dec3")])
+func dolbySoundSurvivesTheRewrap(file: String, entry: String, descriptor: String) throws {
+    let url = try #require(Bundle.module.url(forResource: file, withExtension: "ts", subdirectory: "Fixtures"))
+    let output = try #require(HEVCRepackager.repackage(try Data(contentsOf: url), sequence: 1))
+    #expect(output.initialization.range(of: Data(entry.utf8)) != nil)
+    #expect(output.initialization.range(of: Data(descriptor.utf8)) != nil)
+}
+
 @Test func subtitlesForTheRightReleaseRankAboveMorePopularOnes() throws {
     func row(_ id: Int, _ extra: String) -> String {
         #"{"attributes":{"files":[{"file_id":\#(id)}],"feature_details":{"title":"Inception","year":2010},\#(extra)}}"#

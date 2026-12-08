@@ -3,7 +3,7 @@ import Foundation
 
 /// Apple's player accepts HEVC over HLS only in fragmented MP4; many portals serve it in MPEG
 /// transport streams, which plays as sound with no picture. This rewraps one segment: the
-/// compressed video and AAC are copied untouched, so there is no quality loss and little work.
+/// compressed video and sound (AAC, AC-3 or E-AC-3) are copied untouched, so there is no quality loss and little work.
 enum HEVCRepackager {
     struct Output {
         /// The initialisation section (`EXT-X-MAP`), the same for every segment of a stream.
@@ -18,12 +18,9 @@ enum HEVCRepackager {
         var isSync = true
     }
 
-    private struct Audio {
-        var config: [UInt8]
-        var sampleRate: Int
-        var channels: Int
-        var frames: [[UInt8]] = []
-        var start: Int64
+    private struct Sound {
+        let track: AudioTrack
+        let start: Int64
     }
 
     /// Whether a transport stream's video is HEVC.
@@ -35,11 +32,13 @@ enum HEVCRepackager {
     static func repackage(_ segment: Data, sequence: Int) -> Output? {
         var parameters: [Int: [UInt8]] = [:]
         var video: [Sample] = []
-        var audio: Audio?
+        var sound: [UInt8] = []
+        var soundStart: (format: AudioTrack.Format, pts: Int64)?
 
         for (kind, pes) in elementaryStreams([UInt8](segment)) {
             guard let unit = timestamps(pes) else { continue }
-            if kind == .video {
+            switch kind {
+            case .video:
                 var sample = Sample(data: [], dts: unit.dts, pts: unit.pts, isSync: false)
                 for nal in nalUnits(unit.payload) {
                     let type = Int(nal[nal.startIndex] >> 1 & 0x3F)
@@ -52,29 +51,15 @@ enum HEVCRepackager {
                     }
                 }
                 if !sample.data.isEmpty { video.append(sample) }
-            } else {
-                var offset = unit.payload.startIndex
-                while offset + 7 <= unit.payload.endIndex, unit.payload[offset] == 0xFF {
-                    let h = Array(unit.payload[offset ..< offset + 7])
-                    let length = Int(h[3] & 3) << 11 | Int(h[4]) << 3 | Int(h[5] >> 5)
-                    let header = h[1] & 1 == 1 ? 7 : 9
-                    guard length > header, offset + length <= unit.payload.endIndex else { break }
-                    if audio == nil {
-                        let object = (h[2] >> 6) + 1, rate = h[2] >> 2 & 0x0F
-                        let channels = (h[2] & 1) << 2 | h[3] >> 6
-                        let rates = [96_000, 88_200, 64_000, 48_000, 44_100, 32_000, 24_000, 22_050, 16_000]
-                        guard Int(rate) < rates.count else { break }
-                        audio = Audio(
-                            config: [object << 3 | rate >> 1, rate << 7 | channels << 3],
-                            sampleRate: rates[Int(rate)], channels: Int(channels), start: unit.pts
-                        )
-                    }
-                    audio?.frames.append(Array(unit.payload[offset + header ..< offset + length]))
-                    offset += length
-                }
+            case .audio(let format):
+                if soundStart == nil { soundStart = (format, unit.pts) }
+                sound += unit.payload
             }
         }
 
+        let audio = soundStart.flatMap { start in
+            AudioTrack(start.format, stream: sound).map { Sound(track: $0, start: start.pts) }
+        }
         guard !video.isEmpty, let sets = parameters[32], let sps = parameters[33], let pps = parameters[34],
               let format = videoFormat([sets, sps, pps]) else { return nil }
         return Output(
@@ -85,9 +70,12 @@ enum HEVCRepackager {
 
     // MARK: - Reading the transport stream
 
-    private enum Kind { case video, audio }
+    private enum Kind: Equatable {
+        case video
+        case audio(AudioTrack.Format)
+    }
 
-    /// Each PES of the HEVC and AAC streams, in order.
+    /// Each PES of the HEVC stream and the first audio stream, in order.
     private static func elementaryStreams(_ data: [UInt8]) -> [(Kind, [UInt8])] {
         var tablePID = -1
         var kinds: [Int: Kind] = [:]
@@ -114,9 +102,14 @@ enum HEVCRepackager {
                 var entry = s + 12 + (Int(data[s + 10] & 0x0F) << 8 | Int(data[s + 11]))
                 while entry + 5 <= last {
                     let stream = Int(data[entry + 1] & 0x1F) << 8 | Int(data[entry + 2])
-                    if data[entry] == 0x24 { kinds[stream] = .video }
-                    if data[entry] == 0x0F, !kinds.values.contains(.audio) { kinds[stream] = .audio }
-                    entry += 5 + (Int(data[entry + 3] & 0x0F) << 8 | Int(data[entry + 4]))
+                    let descriptors = Int(data[entry + 3] & 0x0F) << 8 | Int(data[entry + 4])
+                    if data[entry] == 0x24 {
+                        kinds[stream] = .video
+                    } else if !kinds.values.contains(where: { $0 != .video }),
+                              let format = audioFormat(data[entry], data[entry + 5 ..< min(end, entry + 5 + descriptors)]) {
+                        kinds[stream] = .audio(format)
+                    }
+                    entry += 5 + descriptors
                 }
             } else if let kind = kinds[pid] {
                 if begins {
@@ -128,6 +121,22 @@ enum HEVCRepackager {
         }
         for (pid, rest) in open { done.append((kinds[pid] ?? .video, rest)) }
         return done
+    }
+
+    /// ATSC gives Dolby its own stream types; DVB sends private data with a descriptor.
+    private static func audioFormat(_ type: UInt8, _ descriptors: ArraySlice<UInt8>) -> AudioTrack.Format? {
+        switch type {
+        case 0x0F: return .aac
+        case 0x81, 0x87: return .dolby
+        case 0x06:
+            var i = descriptors.startIndex
+            while i + 1 < descriptors.endIndex {
+                if descriptors[i] == 0x6A || descriptors[i] == 0x7A { return .dolby }
+                i += 2 + Int(descriptors[i + 1])
+            }
+            return nil
+        default: return nil
+        }
     }
 
     private static func timestamps(_ pes: [UInt8]) -> (pts: Int64, dts: Int64, payload: ArraySlice<UInt8>)? {
@@ -224,7 +233,15 @@ enum HEVCRepackager {
         return box("trak", header, media)
     }
 
-    private static func initialization(_ video: (config: [UInt8], width: Int, height: Int), audio: Audio?) -> Data {
+    /// MPEG-4 elementary stream descriptor around the AudioSpecificConfig.
+    private static func elementaryDescriptor(_ config: [UInt8]) -> [UInt8] {
+        let zero = bytes(UInt32(0))
+        let specific: [UInt8] = [5, UInt8(config.count)] + config
+        let decoder: [UInt8] = [4, UInt8(13 + specific.count), 0x40, 0x15, 0, 0, 0] + zero + zero + specific
+        return [3, UInt8(3 + decoder.count + 3), 0, 0, 0] + decoder + [6, 1, 2]
+    }
+
+    private static func initialization(_ video: (config: [UInt8], width: Int, height: Int), audio: Sound?) -> Data {
         let zero = bytes(UInt32(0))
         let reserved: [UInt8] = [0, 0, 0, 0, 0, 0] + bytes(UInt16(1))
         let picture = box("hvc1", reserved, [UInt8](repeating: 0, count: 16),
@@ -236,13 +253,15 @@ enum HEVCRepackager {
         var extends = full("trex", bytes(UInt32(1)), bytes(UInt32(1)), zero, zero, zero)
 
         if let audio {
-            // MPEG-4 elementary stream descriptor around the AudioSpecificConfig.
-            let specific: [UInt8] = [5, UInt8(audio.config.count)] + audio.config
-            let decoder: [UInt8] = [4, UInt8(13 + specific.count), 0x40, 0x15, 0, 0, 0] + zero + zero + specific
-            let stream: [UInt8] = [3, UInt8(3 + decoder.count + 3), 0, 0, 0] + decoder + [6, 1, 2]
-            let sound = box("mp4a", reserved, zero, zero, bytes(UInt16(audio.channels)), bytes(UInt16(16)), zero,
-                            bytes(UInt32(audio.sampleRate << 16)), full("esds", stream))
-            tracks += track(id: 2, timescale: audio.sampleRate, handler: "soun", width: 0, height: 0, entry: sound)
+            let rate = audio.track.sampleRate
+            let fields = reserved + zero + zero + bytes(UInt16(audio.track.channels)) + bytes(UInt16(16)) + zero
+                + bytes(UInt32(rate << 16))
+            let entry = switch audio.track.codec {
+            case .aac(let config): box("mp4a", fields, full("esds", elementaryDescriptor(config)))
+            case .ac3(let descriptor): box("ac-3", fields, box("dac3", descriptor))
+            case .eac3(let descriptor): box("ec-3", fields, box("dec3", descriptor))
+            }
+            tracks += track(id: 2, timescale: rate, handler: "soun", width: 0, height: 0, entry: entry)
             extends += full("trex", bytes(UInt32(2)), bytes(UInt32(1)), zero, zero, zero)
         }
 
@@ -252,7 +271,7 @@ enum HEVCRepackager {
                     + box("moov", movie, tracks, box("mvex", extends)))
     }
 
-    private static func fragment(_ sequence: Int, video: [Sample], audio: Audio?) -> Data {
+    private static func fragment(_ sequence: Int, video: [Sample], audio: Sound?) -> Data {
         let videoBytes = video.reduce(0) { $0 + $1.data.count }
 
         func movieFragment(videoOffset: Int, audioOffset: Int) -> [UInt8] {
@@ -267,12 +286,13 @@ enum HEVCRepackager {
                                 full("tfhd", flags: 0x02_0000, bytes(UInt32(1))),
                                 full("tfdt", version: 1, bytes(UInt64(video[0].dts))),
                                 full("trun", version: 1, flags: 0x00_0F01, bytes(UInt32(video.count)), bytes(Int32(videoOffset)), rows))
-            if let audio, !audio.frames.isEmpty {
-                let sizes = audio.frames.flatMap { bytes(UInt32(1024)) + bytes(UInt32($0.count)) }
+            if let audio {
+                let duration = bytes(UInt32(audio.track.samplesPerFrame))
+                let sizes = audio.track.frames.flatMap { duration + bytes(UInt32($0.count)) }
                 fragments += box("traf",
                                  full("tfhd", flags: 0x02_0000, bytes(UInt32(2))),
-                                 full("tfdt", version: 1, bytes(UInt64(audio.start * Int64(audio.sampleRate) / 90_000))),
-                                 full("trun", flags: 0x00_0301, bytes(UInt32(audio.frames.count)), bytes(Int32(audioOffset)), sizes))
+                                 full("tfdt", version: 1, bytes(UInt64(audio.start * Int64(audio.track.sampleRate) / 90_000))),
+                                 full("trun", flags: 0x00_0301, bytes(UInt32(audio.track.frames.count)), bytes(Int32(audioOffset)), sizes))
             }
             return box("moof", full("mfhd", bytes(UInt32(max(1, sequence)))), fragments)
         }
@@ -280,7 +300,7 @@ enum HEVCRepackager {
         // Data offsets are measured from the start of the moof, whose size doesn't depend on them.
         let size = movieFragment(videoOffset: 0, audioOffset: 0).count
         var output = movieFragment(videoOffset: size + 8, audioOffset: size + 8 + videoBytes)
-        let payload = video.flatMap(\.data) + (audio?.frames.flatMap { $0 } ?? [])
+        let payload = video.flatMap(\.data) + (audio?.track.frames.flatMap { $0 } ?? [])
         output += bytes(UInt32(payload.count + 8)) + Array("mdat".utf8) + payload
         return Data(output)
     }
