@@ -71,7 +71,12 @@ final class STBXAppState {
     private(set) var library = LibraryIndex()
     var isLoadingSeries: Bool = false
 
-    var favorites: [FavoriteItem] = []
+    var favorites: [FavoriteItem] = [] {
+        didSet { favoriteIDs = Set(favorites.map(\.channelID)) }
+    }
+    private var favoriteIDs: Set<String> = []
+    /// The active portal's secrets, so the keychain isn't read for every request.
+    @ObservationIgnored private var identity: (profile: String, value: PortalSecretIdentity?)?
     var history: [HistoryItem] = []
     var watchProgress: [WatchProgress] = []
     var episodeMarks: [String: EpisodeMark] = [:]
@@ -107,7 +112,7 @@ final class STBXAppState {
 
     func currentConfig() -> PortalRequestConfig? {
         guard let profile = activeProfile else { return nil }
-        let secret = KeychainStore.load(PortalSecretIdentity.self, for: profile.id)
+        let secret = secrets(for: profile)
         let mac = secret?.macAddress ?? DemoCatalog.defaultDemoMac
         return PortalRequestConfig(
             portalURL: profile.portalURL,
@@ -126,7 +131,14 @@ final class STBXAppState {
 
     func activeMacAddress() -> String {
         guard let profile = activeProfile else { return DemoCatalog.defaultDemoMac }
-        return KeychainStore.load(PortalSecretIdentity.self, for: profile.id)?.macAddress ?? DemoCatalog.defaultDemoMac
+        return secrets(for: profile)?.macAddress ?? DemoCatalog.defaultDemoMac
+    }
+
+    private func secrets(for profile: PortalProfile) -> PortalSecretIdentity? {
+        if let identity, identity.profile == profile.id { return identity.value }
+        let value = KeychainStore.load(PortalSecretIdentity.self, for: profile.id)
+        identity = (profile.id, value)
+        return value
     }
 
     // MARK: - Bootstrap & Persistence
@@ -242,6 +254,7 @@ final class STBXAppState {
             signature: signature
         )
         KeychainStore.save(secret, for: target.id)
+        identity = nil
         try? modelContext.save()
 
         loadProfilesFromStore()
@@ -588,7 +601,7 @@ final class STBXAppState {
     // MARK: - Favorites & Progress
 
     func isFavorite(_ channelId: String) -> Bool {
-        favorites.contains { $0.channelID == channelId }
+        favoriteIDs.contains(channelId)
     }
 
     func toggleFavorite(_ channel: StalkerChannel, mediaType: MediaType) {

@@ -290,17 +290,27 @@ actor StalkerClient {
     private func pages(
         _ type: String, _ extra: [String: String], from first: Int = 1, limit: Int, config: PortalRequestConfig
     ) async throws -> (rows: [JSON], endpoint: URL, ending: Ending) {
-        func page(_ number: Int) async throws -> Reply {
+        @Sendable func page(_ number: Int) async throws -> Reply {
             try await call(type, "get_ordered_list", extra.merging(["p": String(number)]) { $1 }, config: config)
         }
         let head = try await page(first)
         var rows = head.rows
         let count = rows.isEmpty ? first : Self.pageCount(in: head.js, firstBatch: rows.count)
         let last = min(count, first + limit - 1)
-        for number in stride(from: first + 1, through: last, by: 1) {
-            guard let next = try? await page(number) else { return (rows, head.endpoint, .failed) }
-            if next.rows.isEmpty { return (rows, head.endpoint, .exhausted) }
-            rows += next.rows
+        // Four pages at a time: much faster to open a list, without hammering the portal.
+        for batch in stride(from: first + 1, through: last, by: 4) {
+            let numbers = batch...min(last, batch + 3)
+            let fetched = await withTaskGroup(of: (Int, [JSON]?).self) { group in
+                for number in numbers {
+                    group.addTask { (number, try? await page(number).rows) }
+                }
+                return await group.reduce(into: [Int: [JSON]]()) { $0[$1.0] = $1.1 }
+            }
+            for number in numbers {
+                guard let next = fetched[number] else { return (rows, head.endpoint, .failed) }
+                if next.isEmpty { return (rows, head.endpoint, .exhausted) }
+                rows += next
+            }
         }
         return (rows, head.endpoint, count > last ? .more : .exhausted)
     }

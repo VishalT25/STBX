@@ -54,20 +54,20 @@ struct SettingsView: View {
                 Section("Appearance") {
                     AccentSwatchRow(selection: $appState.themeStore.accentHex)
 
-                    Picker("Background", selection: $appState.themeStore.canvasToneRaw) {
+                    Picker("Background", selection: $appState.themeStore.canvasTone) {
                         ForEach(CanvasTone.allCases) { tone in
-                            Text(tone.label).tag(tone.rawValue)
+                            Text(tone.label).tag(tone)
                         }
                     }
 
-                    TypefaceRow(selection: $appState.themeStore.fontPairingRaw)
+                    TypefaceRow(selection: $appState.themeStore.fontPairing)
                 }
 
                 Section {
-                    Picker("Buffering", selection: $appState.themeStore.bufferModeRaw) {
-                        Text("Low Latency").tag(BufferMode.lowLatency.rawValue)
-                        Text("Balanced").tag(BufferMode.balanced.rawValue)
-                        Text("Smooth").tag(BufferMode.deepBuffer.rawValue)
+                    Picker("Buffering", selection: $appState.themeStore.bufferMode) {
+                        Text("Low Latency").tag(BufferMode.lowLatency)
+                        Text("Balanced").tag(BufferMode.balanced)
+                        Text("Smooth").tag(BufferMode.deepBuffer)
                     }
                     Picker("Hide Controls", selection: $appState.themeStore.controlsTimeoutSeconds) {
                         Text("After 2 Seconds").tag(2.0)
@@ -193,7 +193,7 @@ private struct AccentSwatchRow: View {
 // MARK: - Typeface tiles
 
 private struct TypefaceRow: View {
-    @Binding var selection: String
+    @Binding var selection: FontPairing
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
@@ -201,9 +201,9 @@ private struct TypefaceRow: View {
             Text("Typeface")
             HStack(spacing: 8) {
                 ForEach(FontPairing.allCases) { pairing in
-                    let selected = pairing.rawValue == selection
+                    let selected = pairing == selection
                     Button {
-                        selection = pairing.rawValue
+                        selection = pairing
                     } label: {
                         VStack(spacing: 6) {
                             Text("Aa")

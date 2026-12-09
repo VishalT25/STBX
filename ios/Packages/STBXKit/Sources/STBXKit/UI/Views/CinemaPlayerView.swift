@@ -28,7 +28,8 @@ struct CinemaPlayerView: View {
                 localPlayer
             }
         }
-        .task { playback.cast.discover() }
+        .onAppear { playback.cast.discover() }
+        .onDisappear { playback.cast.stopDiscovering() }
     }
 
     private var localPlayer: some View {
@@ -64,7 +65,7 @@ struct CinemaPlayerView: View {
                     .tint(.white)
             }
 
-            if let errorMessage = playback.errorMessage {
+            if case .failed(let errorMessage) = playback.phase {
                 VStack(spacing: 12) {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .font(.largeTitle)

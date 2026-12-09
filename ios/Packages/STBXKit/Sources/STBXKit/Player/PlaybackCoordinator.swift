@@ -14,9 +14,9 @@ final class PlaybackCoordinator: NSObject {
     var currentMediaType: MediaType = .live
 
     var isPlaying: Bool = false
-    var isBuffering: Bool = false
+    private(set) var phase = PlaybackPhase.ready
     var isFullScreenPresented: Bool = false
-    var errorMessage: String?
+    var isBuffering: Bool { phase == .loading }
 
     var currentTime: Double = 0
     var duration: Double = 0
@@ -42,9 +42,6 @@ final class PlaybackCoordinator: NSObject {
     var activeSubtitleText: String = ""
     var subtitleStyle = SubtitleStyle()
 
-    var sleepTimerRemainingSeconds: Int?
-    var upNextEpisode: StalkerSeriesEpisode?
-    var upNextCountdownSeconds: Int?
 
     var player: AVPlayer?
     let cast = CastController()
@@ -57,7 +54,6 @@ final class PlaybackCoordinator: NSObject {
     private var statusObservation: NSKeyValueObservation?
     private var rateObservation: NSKeyValueObservation?
     private var sleepTimerTask: Task<Void, Never>?
-    private var upNextTask: Task<Void, Never>?
     private var lastProgressSaveTime: Double = 0
 
     var onSaveWatchProgress: ((StalkerChannel, Double, Double) -> Void)?
@@ -144,17 +140,13 @@ final class PlaybackCoordinator: NSObject {
         activeEpisode = episode
         currentMediaType = mediaType
         currentMacAddress = macAddress
-        errorMessage = nil
-        isBuffering = true
+        phase = .loading
         activeSubtitleText = ""
         resetSubtitles()
         duration = 0
         embeddedSubtitles = []
         selectedEmbedded = nil
         subtitleStyle.syncOffsetSec = 0
-        upNextEpisode = nil
-        upNextCountdownSeconds = nil
-        upNextTask?.cancel()
 
         sourceURL = streamURL
         // While casting only the TV fetches the stream: providers allow one at a time.
@@ -187,8 +179,7 @@ final class PlaybackCoordinator: NSObject {
         player?.replaceCurrentItem(with: nil)
         player = nil
         resetSubtitles()
-        isBuffering = false
-        errorMessage = nil
+        phase = .ready
         cast.start(on: device, playing: media)
     }
 
@@ -244,8 +235,7 @@ final class PlaybackCoordinator: NSObject {
         }
         let report = await PortalStream.diagnose(url, error: error)
         guard currentChannel?.id == channel else { return }
-        isBuffering = false
-        errorMessage = "\(PortalStream.explain(error))\n\n\(report)"
+        phase = .failed("\(PortalStream.explain(error))\n\n\(report)")
     }
 
     private func setupPlayer(with url: URL, mediaType: MediaType, resumeSeconds: Double?, identified: Bool = true) {
@@ -284,7 +274,7 @@ final class PlaybackCoordinator: NSObject {
                 guard let self else { return }
                 switch observedItem.status {
                 case .readyToPlay:
-                    self.isBuffering = false
+                    self.phase = .ready
                     let length = observedItem.duration.seconds
                     let elsewhere = self.resumeFraction.flatMap { length.isFinite ? $0 * length : nil }
                     self.resumeFraction = nil
@@ -477,21 +467,10 @@ final class PlaybackCoordinator: NSObject {
 
     func setSleepTimer(minutes: Int?) {
         sleepTimerTask?.cancel()
-        guard let minutes, minutes > 0 else {
-            sleepTimerRemainingSeconds = nil
-            return
-        }
-        sleepTimerRemainingSeconds = minutes * 60
+        guard let minutes else { return }
         sleepTimerTask = Task {
-            while let rem = sleepTimerRemainingSeconds, rem > 0 {
-                try? await Task.sleep(for: .seconds(1))
-                if Task.isCancelled { return }
-                sleepTimerRemainingSeconds = rem - 1
-            }
-            if !Task.isCancelled {
-                pause()
-                sleepTimerRemainingSeconds = nil
-            }
+            try? await Task.sleep(for: .seconds(minutes * 60))
+            if !Task.isCancelled { pause() }
         }
     }
 

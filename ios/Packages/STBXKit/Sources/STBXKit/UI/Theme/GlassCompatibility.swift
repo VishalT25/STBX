@@ -81,17 +81,17 @@ final class STBXThemeStore {
             Theme.accent = accentColor
         }
     }
-    var canvasToneRaw: String {
-        didSet { UserDefaults.standard.set(canvasToneRaw, forKey: "stbx_theme_bg") }
+    var canvasTone: CanvasTone {
+        didSet { UserDefaults.standard.set(canvasTone.rawValue, forKey: "stbx_theme_bg") }
     }
-    var fontPairingRaw: String {
+    var fontPairing: FontPairing {
         didSet {
-            UserDefaults.standard.set(fontPairingRaw, forKey: "stbx_font_pairing")
+            UserDefaults.standard.set(fontPairing.rawValue, forKey: "stbx_font_pairing")
             STBXTypography.applyNavigationBarFonts(pairing: fontPairing)
         }
     }
-    var bufferModeRaw: String {
-        didSet { UserDefaults.standard.set(bufferModeRaw, forKey: "stbx_buffer_mode") }
+    var bufferMode: BufferMode {
+        didSet { UserDefaults.standard.set(bufferMode.rawValue, forKey: "stbx_buffer_mode") }
     }
     var controlsTimeoutSeconds: Double {
         didSet { UserDefaults.standard.set(controlsTimeoutSeconds, forKey: "stbx_controls_timeout") }
@@ -107,9 +107,9 @@ final class STBXThemeStore {
         STBXTypography.registerBundledFonts()
         let d = UserDefaults.standard
         self.accentHex = d.string(forKey: "stbx_theme_color") ?? AccentPreset.bordeaux.rawValue
-        self.canvasToneRaw = d.string(forKey: "stbx_theme_bg") ?? CanvasTone.obsidian.rawValue
-        self.fontPairingRaw = d.string(forKey: "stbx_font_pairing") ?? FontPairing.bricolageHanken.rawValue
-        self.bufferModeRaw = d.string(forKey: "stbx_buffer_mode") ?? BufferMode.balanced.rawValue
+        self.canvasTone = d.string(forKey: "stbx_theme_bg").flatMap(CanvasTone.init) ?? .obsidian
+        self.fontPairing = d.string(forKey: "stbx_font_pairing").flatMap(FontPairing.init) ?? .bricolageHanken
+        self.bufferMode = d.string(forKey: "stbx_buffer_mode").flatMap(BufferMode.init) ?? .balanced
         let timeout = d.double(forKey: "stbx_controls_timeout")
         self.controlsTimeoutSeconds = timeout > 0 ? timeout : 3.5
         self.autoRefreshExpiredSession = d.object(forKey: "stbx_auto_refresh_session") as? Bool ?? true
@@ -124,18 +124,6 @@ final class STBXThemeStore {
 
     var accentColor: Color {
         accentPreset.color
-    }
-
-    var canvasTone: CanvasTone {
-        CanvasTone(rawValue: canvasToneRaw) ?? .obsidian
-    }
-
-    var fontPairing: FontPairing {
-        FontPairing(rawValue: fontPairingRaw) ?? .bricolageHanken
-    }
-
-    var bufferMode: BufferMode {
-        BufferMode(rawValue: bufferModeRaw) ?? .balanced
     }
 }
 

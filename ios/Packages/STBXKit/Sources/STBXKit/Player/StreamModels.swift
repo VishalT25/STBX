@@ -30,6 +30,12 @@ struct PlayerTelemetry: Sendable, Equatable {
     var engineLabel: String = "AVPlayer"
 }
 
+enum PlaybackPhase: Equatable, Sendable {
+    case loading
+    case ready
+    case failed(String)
+}
+
 enum SubtitleState: Equatable, Sendable {
     case off
     case loading

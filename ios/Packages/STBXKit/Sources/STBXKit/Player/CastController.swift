@@ -119,6 +119,14 @@ final class CastController {
         connect(to: device)
     }
 
+    /// Scanning costs battery, so it ends with the player unless a TV is in use.
+    func stopDiscovering() {
+        guard device == nil else { return }
+        browser?.cancel()
+        browser = nil
+        devices = []
+    }
+
     private func disconnect() {
         heartbeat?.cancel()
         let closing = connection
