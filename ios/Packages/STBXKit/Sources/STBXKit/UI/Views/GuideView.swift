@@ -29,26 +29,30 @@ struct GuideView: View {
     var body: some View {
         // The ruler, the "now" line and the on-air highlight move once a minute.
         TimelineView(.everyMinute) { timeline in
-            ScrollView([.horizontal, .vertical]) {
-                LazyVStack(alignment: .leading, spacing: 4, pinnedViews: .sectionHeaders) {
-                    Section {
-                        ForEach(appState.liveChannels) { channel in
-                            row(channel, now: timeline.date)
-                                .task(id: channel.id) { await appState.loadGuide(for: channel.id) }
+            GeometryReader { viewport in
+                ScrollView([.horizontal, .vertical]) {
+                    LazyVStack(alignment: .leading, spacing: 4, pinnedViews: .sectionHeaders) {
+                        Section {
+                            ForEach(appState.liveChannels) { channel in
+                                row(channel, now: timeline.date)
+                                    .task(id: channel.id) { await appState.loadGuide(for: channel.id) }
+                            }
+                        } header: {
+                            GuideRuler(metrics: metrics, now: timeline.date, background: background)
                         }
-                    } header: {
-                        GuideRuler(metrics: metrics, now: timeline.date, background: background)
                     }
+                    .padding(.bottom, 16)
+                    // A short channel list would otherwise float in the middle of a large screen.
+                    .frame(minHeight: viewport.size.height, alignment: .top)
                 }
-                .padding(.bottom, 16)
-            }
-            .scrollPosition($position)
-            .scrollIndicators(.hidden)
-            .defaultScrollAnchor(.topLeading)
-            .overlay(alignment: .bottomTrailing) {
-                Button("Now", systemImage: "clock.arrow.circlepath") { jump(to: Date()) }
-                    .stbxGlassButton()
-                    .padding(16)
+                .scrollPosition($position)
+                .scrollIndicators(.hidden)
+                .defaultScrollAnchor(.topLeading)
+                .overlay(alignment: .bottomTrailing) {
+                    Button("Now", systemImage: "clock.arrow.circlepath") { jump(to: Date()) }
+                        .stbxGlassButton()
+                        .padding(16)
+                }
             }
         }
         .onAppear {
