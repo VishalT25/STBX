@@ -85,6 +85,12 @@ struct SettingsView: View {
 
                 Section {
                     LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
+                    if let privacy = URL(string: "https://stbx.vercel.app/privacy.html") {
+                        Link("Privacy Policy", destination: privacy)
+                    }
+                    if let support = URL(string: "https://stbx.vercel.app/support.html") {
+                        Link("Support", destination: support)
+                    }
                 } header: {
                     Text("About")
                 } footer: {
