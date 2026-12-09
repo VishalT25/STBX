@@ -89,13 +89,13 @@ actor TraktService {
         Bundle.main.infoDictionary?[key] as? String ?? ""
     }
 
+    /// Public by design: Trakt issues apps like this one no secret.
     private let clientID = bundled("TraktClientID")
-    private let clientSecret = bundled("TraktClientSecret")
     private let keychain = "trakt"
     private var refreshing: Task<Tokens, Error>?
 
-    /// False in builds made without Trakt keys, which then show nothing about Trakt.
-    static var isConfigured: Bool { !bundled("TraktClientID").isEmpty && !bundled("TraktClientSecret").isEmpty }
+    /// False in builds made without a Trakt client id, which then show nothing about Trakt.
+    static var isConfigured: Bool { !bundled("TraktClientID").isEmpty }
 
     var isSignedIn: Bool { tokens != nil }
 
@@ -113,7 +113,7 @@ actor TraktService {
         var interval = code.interval
         while Date() < deadline {
             try await Task.sleep(for: .seconds(interval))
-            let body = ["code": code.device_code, "client_id": clientID, "client_secret": clientSecret]
+            let body = ["code": code.device_code, "client_id": clientID]
             do {
                 let data = try await send("auth", "oauth/device/token", body: body).0
                 KeychainStore.save(try JSONDecoder().decode(Tokens.self, from: data), for: keychain)
@@ -131,7 +131,7 @@ actor TraktService {
 
     func signOut() async {
         if let tokens {
-            let body = ["token": tokens.access_token, "client_id": clientID, "client_secret": clientSecret]
+            let body = ["token": tokens.access_token, "client_id": clientID]
             _ = try? await send("auth", "oauth/revoke", body: body)
         }
         KeychainStore.delete(keychain)
@@ -144,7 +144,7 @@ actor TraktService {
         if Date().timeIntervalSince1970 < tokens.created_at + tokens.expires_in - 86_400 { return tokens.access_token }
         if let refreshing { return try await refreshing.value.access_token }
         let body = [
-            "refresh_token": tokens.refresh_token, "client_id": clientID, "client_secret": clientSecret,
+            "refresh_token": tokens.refresh_token, "client_id": clientID,
             "redirect_uri": "urn:ietf:wg:oauth:2.0:oob", "grant_type": "refresh_token"
         ]
         let task = Task {
