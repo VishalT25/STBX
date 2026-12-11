@@ -9,7 +9,7 @@ struct CastMenu: View {
     var body: some View {
         if !playback.cast.devices.isEmpty, playback.cast.device == nil {
             Menu {
-                Section("Cast to") {
+                Section(styled: "Cast to") {
                     ForEach(playback.cast.devices) { device in
                         Button(device.name, systemImage: "tv") { playback.startCasting(to: device) }
                     }

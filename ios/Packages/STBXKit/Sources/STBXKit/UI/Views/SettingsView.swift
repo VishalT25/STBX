@@ -51,7 +51,7 @@ struct SettingsView: View {
                     TraktSection(appState: appState)
                 }
 
-                Section("Appearance") {
+                Section(styled: "Appearance") {
                     AccentSwatchRow(selection: $appState.themeStore.accentHex)
 
                     Picker("Background", selection: $appState.themeStore.canvasTone) {
@@ -78,9 +78,9 @@ struct SettingsView: View {
                     }
                     Toggle("Reconnect Expired Sessions", isOn: $appState.themeStore.autoRefreshExpiredSession)
                 } header: {
-                    Text("Playback")
+                    Text("Playback").stbxFont(.footnote)
                 } footer: {
-                    Text(bufferFootnote)
+                    Text(bufferFootnote).stbxFont(.footnote)
                 }
 
                 Section {
@@ -92,9 +92,9 @@ struct SettingsView: View {
                         Link("Support", destination: support)
                     }
                 } header: {
-                    Text("About")
+                    Text("About").stbxFont(.footnote)
                 } footer: {
-                    Text("STBX is a player. It doesn't include channels or subscriptions; those come from your provider.")
+                    Text("STBX is a player. It doesn't include channels or subscriptions; those come from your provider.").stbxFont(.footnote)
                 }
             }
             .formStyle(.grouped)
@@ -271,7 +271,7 @@ struct PortalEditorView: View {
                         .foregroundStyle(.secondary)
                 }
             } else {
-                Section("Portal") {
+                Section(styled: "Portal") {
                     TextField("Name", text: $draft.name)
                     TextField("Address", text: $draft.url, prompt: Text(verbatim: "http://portal.example.com/c/"))
                         .keyboardType(.URL)
@@ -313,9 +313,9 @@ struct PortalEditorView: View {
                     Toggle("Allow Invalid Certificate", isOn: $draft.trustsInvalidCertificate)
                     Button("Generate New MAC Address") { confirmNewMAC = true }
                 } header: {
-                    Text("Device")
+                    Text("Device").stbxFont(.footnote)
                 } footer: {
-                    Text("The serial number is always sent. Turn on Send Device IDs only if your provider also checks device IDs or a signature.")
+                    Text("The serial number is always sent. Turn on Send Device IDs only if your provider also checks device IDs or a signature.").stbxFont(.footnote)
                 }
 
                 Section {
@@ -347,7 +347,7 @@ struct PortalEditorView: View {
                         }
                     }
                 } footer: {
-                    Text("Testing or saving signs out any other device using this MAC address.")
+                    Text("Testing or saving signs out any other device using this MAC address.").stbxFont(.footnote)
                 }
             }
 

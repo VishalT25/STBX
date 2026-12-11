@@ -93,7 +93,7 @@ struct MovieDetailView: View {
             }
             Menu {
                 ForEach(languages, id: \.self) { language in
-                    Section(language) {
+                    Section(styled: language) {
                         let inLanguage = versions.filter { $0.language == language }
                         ForEach(Array(inLanguage.enumerated()), id: \.element.id) { index, version in
                             Button {

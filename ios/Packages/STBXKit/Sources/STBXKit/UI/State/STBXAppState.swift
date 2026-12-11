@@ -626,6 +626,25 @@ final class STBXAppState {
         reloadSavedCollections()
     }
 
+    /// Forgets one "continue watching" entry; the title itself and its history stay.
+    func remove(_ progress: WatchProgress) {
+        modelContext?.delete(progress)
+        try? modelContext?.save()
+        reloadSavedCollections()
+    }
+
+    func remove(_ item: HistoryItem) {
+        modelContext?.delete(item)
+        try? modelContext?.save()
+        reloadSavedCollections()
+    }
+
+    func clearHistory() {
+        history.forEach { modelContext?.delete($0) }
+        try? modelContext?.save()
+        reloadSavedCollections()
+    }
+
     func recordHistory(channel: StalkerChannel, mediaType: MediaType) {
         guard let modelContext,
               let profileId = activeProfile?.id,

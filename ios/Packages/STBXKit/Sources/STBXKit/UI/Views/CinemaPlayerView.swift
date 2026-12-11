@@ -13,7 +13,7 @@ struct CinemaPlayerView: View {
     @State private var showStats: Bool = false
     @State private var showSubtitles: Bool = false
     @State private var showEPG: Bool = false
-    @State private var epgPrograms: [StalkerEPGProgram] = []
+    @State private var epgPrograms: [StalkerEPGProgram]?
     @State private var dragOffsetY: CGFloat = 0
 
     private var playback: PlaybackCoordinator {
@@ -307,6 +307,7 @@ struct CinemaPlayerView: View {
             Button {
                 showEPG = true
                 if let ch = playback.currentChannel {
+                    epgPrograms = nil
                     Task { epgPrograms = await appState.fetchEPG(for: ch.id) }
                 }
             } label: {
@@ -477,11 +478,11 @@ struct SubtitleCustomizerSheet: View {
                         ForEach(SubtitleLanguage.all) { Text($0.name).tag($0.code) }
                     }
                 } footer: {
-                    if case .failed(let reason) = playback.subtitles { Text(reason) }
+                    if case .failed(let reason) = playback.subtitles { Text(reason).stbxFont(.footnote) }
                 }
 
                 if case .on = playback.subtitles {
-                    Section("Not Quite Right?") {
+                    Section(styled: "Not Quite Right?") {
                         if playback.onlineMatches.count > 1 {
                             Button {
                                 playback.tryNextSubtitles()
@@ -570,7 +571,7 @@ struct StatsPopoverView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("Stream Telemetry") {
+                Section(styled: "Stream Telemetry") {
                     LabeledContent("Engine", value: telemetry.engineLabel)
                     LabeledContent("Resolution", value: telemetry.resolutionLabel)
                     LabeledContent("Bitrate", value: String(format: "%.2f Mbps", telemetry.bitrateMbps))

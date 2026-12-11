@@ -27,7 +27,7 @@ struct LiveTVView: View {
     @AppStorage("stbx_live_layout") private var layout = LiveLayout.grid
     @State private var showEPG: Bool = false
     @State private var epgChannel: StalkerChannel?
-    @State private var epgPrograms: [StalkerEPGProgram] = []
+    @State private var epgPrograms: [StalkerEPGProgram]?
 
     init(appState: STBXAppState, initialGenreId: String? = nil) {
         self.appState = appState
@@ -217,6 +217,7 @@ struct LiveTVView: View {
 
     private func openEPG(for channel: StalkerChannel) {
         epgChannel = channel
+        epgPrograms = nil
         showEPG = true
         Task {
             epgPrograms = await appState.fetchEPG(for: channel.id)
@@ -226,12 +227,13 @@ struct LiveTVView: View {
 
 struct EPGGuideView: View {
     let channel: StalkerChannel
-    let programs: [StalkerEPGProgram]
+    /// Nil while the schedule is still being fetched.
+    let programs: [StalkerEPGProgram]?
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
-            List(programs) { prog in
+            List(programs ?? []) { prog in
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
                         Text(prog.isLiveNow ? "On now · \(prog.timeRange)" : prog.timeRange)
@@ -261,7 +263,9 @@ struct EPGGuideView: View {
                 .padding(.vertical, 4)
             }
             .overlay {
-                if programs.isEmpty {
+                if programs == nil {
+                    ProgressView("Loading guide…")
+                } else if programs?.isEmpty == true {
                     ContentUnavailableView(
                         "No Guide",
                         systemImage: "calendar",

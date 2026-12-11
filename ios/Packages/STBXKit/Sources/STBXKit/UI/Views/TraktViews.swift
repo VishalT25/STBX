@@ -16,9 +16,9 @@ struct TraktSection: View {
                 }
             }
         } header: {
-            Text("Trakt")
+            Text("Trakt").stbxFont(.footnote)
         } footer: {
-            Text("Keeps what you've watched, where you stopped and your watchlist in step across apps. The titles you play are sent to Trakt.")
+            Text("Keeps what you've watched, where you stopped and your watchlist in step across apps. The titles you play are sent to Trakt.").stbxFont(.footnote)
         }
         .sheet(isPresented: $isConnecting) {
             TraktSignInSheet(appState: appState)

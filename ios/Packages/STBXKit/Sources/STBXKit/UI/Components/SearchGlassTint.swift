@@ -20,11 +20,14 @@ struct SearchGlassTint: UIViewRepresentable {
 
     func updateUIView(_ uiView: UIView, context: Context) {
         let color = color.withAlphaComponent(0.65)
+        // Straight away, so a theme change shows at once; then again as the bar settles, since
+        // it restyles its buttons after a change and may not exist yet on first launch.
+        if let window = uiView.window { _ = Self.apply(color, in: window, inButton: false) }
         Task { @MainActor [weak uiView] in
-            // The bar may not exist yet on first launch.
-            for _ in 0..<20 {
-                if let window = uiView?.window, Self.apply(color, in: window, inButton: false) { return }
+            var settled = 0
+            for _ in 0..<20 where settled < 4 {
                 try? await Task.sleep(for: .milliseconds(100))
+                if let window = uiView?.window, Self.apply(color, in: window, inButton: false) { settled += 1 }
             }
         }
     }

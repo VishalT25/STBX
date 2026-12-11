@@ -327,3 +327,15 @@ extension View {
         modifier(STBXFontModifier(role: role, weight: weight))
     }
 }
+
+struct SectionTitle: View {
+    let text: String
+    var body: some View { Text(text).stbxFont(.footnote) }
+}
+
+extension Section where Parent == SectionTitle, Content: View, Footer == EmptyView {
+    /// A titled section whose header is set in the active typeface; the plain title ignores it.
+    init(styled title: String, @ViewBuilder content: () -> Content) {
+        self.init(content: content) { SectionTitle(text: title) }
+    }
+}

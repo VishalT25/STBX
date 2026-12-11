@@ -6,7 +6,7 @@ struct SavedCollectionsView: View {
     var body: some View {
         List {
             if !appState.watchProgress.isEmpty {
-                Section("Continue Watching") {
+                Section(styled: "Continue Watching") {
                     ForEach(appState.watchProgress) { prog in
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
@@ -18,16 +18,24 @@ struct SavedCollectionsView: View {
                                     .foregroundStyle(.secondary)
                             }
                             Spacer()
-                            Button("Resume", systemImage: "play.fill") {
+                            Button {
                                 Task { await appState.resume(prog) }
+                            } label: {
+                                Label("Resume", systemImage: "play.fill")
+                                    .stbxFont(.subheadline, weight: .semibold)
+                                    .padding(.horizontal, 6)
                             }
                             .stbxGlassButton(prominent: true)
+                            .accessibilityLabel("Resume \(prog.title)")
+                        }
+                        .swipeActions(edge: .trailing) {
+                            Button("Remove", systemImage: "trash", role: .destructive) { appState.remove(prog) }
                         }
                     }
                 }
             }
 
-            Section("Bookmarks") {
+            Section(styled: "Bookmarks") {
                 if appState.favorites.isEmpty {
                     Text("Bookmark a channel, film or series and it shows up here.")
                         .foregroundStyle(.secondary)
@@ -45,7 +53,7 @@ struct SavedCollectionsView: View {
             }
 
             if let watchlist = appState.trakt?.watchlist, !watchlist.isEmpty {
-                Section("Trakt Watchlist") {
+                Section(styled: "Trakt Watchlist") {
                     ForEach(watchlist.prefix(30), id: \.self) { listing in
                         NavigationLink {
                             TraktTitleView(appState: appState, listing: listing)
@@ -58,7 +66,7 @@ struct SavedCollectionsView: View {
             }
 
             if !appState.history.isEmpty {
-                Section("Recently Watched") {
+                Section(styled: "Recently Watched") {
                     ForEach(appState.history.prefix(20)) { hist in
                         if let ch = try? JSONDecoder().decode(StalkerChannel.self, from: hist.channelPayloadJSON) {
                             SavedRow(appState: appState, channel: ch, type: MediaType(rawValue: hist.mediaTypeRaw) ?? .live) {
@@ -71,8 +79,12 @@ struct SavedCollectionsView: View {
                                         .foregroundStyle(.secondary)
                                 }
                             }
+                            .swipeActions(edge: .trailing) {
+                                Button("Remove", systemImage: "trash", role: .destructive) { appState.remove(hist) }
+                            }
                         }
                     }
+                    Button("Clear History", role: .destructive) { appState.clearHistory() }
                 }
             }
         }
@@ -155,7 +167,7 @@ struct UniversalSearchView: View {
                         }
                     }
                     if !liveResults.isEmpty {
-                        Section("Live Channels") {
+                        Section(styled: "Live Channels") {
                             ForEach(liveResults) { ch in
                                 Button {
                                     Task { await appState.playChannel(ch, mediaType: .live) }
@@ -191,7 +203,7 @@ struct UniversalSearchView: View {
                     }
 
                     if !movieResults.isEmpty {
-                        Section("Movies") {
+                        Section(styled: "Movies") {
                             ForEach(movieResults) { item in
                                 NavigationLink {
                                     MovieDetailView(appState: appState, media: item)
@@ -210,7 +222,7 @@ struct UniversalSearchView: View {
                     }
 
                     if !seriesResults.isEmpty {
-                        Section("Series") {
+                        Section(styled: "Series") {
                             ForEach(seriesResults) { item in
                                 NavigationLink {
                                     SeriesDetailView(appState: appState, media: item)
@@ -236,6 +248,8 @@ struct UniversalSearchView: View {
                 isSearching = false
                 return
             }
+            // "Nothing found" is only true once the search has finished.
+            isSearching = true
             // Instant 0ms local matches first
             let localPool = appState.liveChannels + appState.vodItems + appState.seriesItems
             results = localPool.filter {
@@ -243,7 +257,6 @@ struct UniversalSearchView: View {
             }
             try? await Task.sleep(for: .milliseconds(180))
             if Task.isCancelled { return }
-            isSearching = true
             let remote = await appState.searchCatalog(query: trimmed)
             if !Task.isCancelled {
                 var seen = Set<String>()

@@ -31,16 +31,50 @@ struct VODLibraryView: View {
 
     /// Many portals serve series out of the VOD category list. When category names say which
     /// side they belong to, show each side only its own.
-    private var categories: [StalkerGenre] {
+    private var sideCategories: [StalkerGenre] {
         let all = kind == .movies ? appState.vodCategories : appState.seriesCategories
         let isSeriesName: (StalkerGenre) -> Bool = { $0.title.localizedCaseInsensitiveContains("series") }
         guard all.contains(where: isSeriesName) else { return all }
         return all.filter { $0.id == "all" || (kind == .series ? isSeriesName($0) : !isSeriesName($0)) }
     }
 
+    private var language: LanguageInfo? {
+        MediaNormalization.knownLanguages.first { $0.code == selectedLanguageCode && $0.code != "all" }
+    }
+
+    /// Categories the portal itself names for the chosen language ("HINDI MOVIES"). Titles in
+    /// them often never say the language, so they are trusted as they come.
+    private var languageCategories: [StalkerGenre] {
+        guard let language else { return [] }
+        return sideCategories.filter { $0.id != "all" && $0.title.localizedCaseInsensitiveContains(language.name) }
+    }
+
+    private var categories: [StalkerGenre] {
+        languageCategories.isEmpty ? sideCategories : languageCategories
+    }
+
+    private var isSearchingForLanguage: Bool {
+        language != nil && languageCategories.isEmpty && (isLoading || appState.hasMore(series: kind == .series))
+    }
+
+    /// Jumps to the portal's own category for the chosen language, when it has one.
+    private func openLanguageCategory() {
+        guard let first = languageCategories.first,
+              !languageCategories.contains(where: { $0.id == selectedCategoryId }) else { return }
+        Task { await pick(first) }
+    }
+
+    private func pick(_ category: StalkerGenre) async {
+        if kind == .movies {
+            await appState.loadVodCatalog(categoryId: category.id)
+        } else {
+            await appState.loadSeriesCatalog(categoryId: category.id)
+        }
+    }
+
     private var items: [UnifiedMediaItem] {
         let pool = kind == .movies ? appState.library.movies : appState.library.series
-        guard selectedLanguageCode != "all" else { return pool }
+        guard language != nil, languageCategories.isEmpty else { return pool }
         return pool.filter { item in item.languages.contains { $0.code == selectedLanguageCode } }
     }
 
@@ -59,8 +93,8 @@ struct VODLibraryView: View {
                     categoryChips
                 }
 
-                if isLoading && items.isEmpty {
-                    ProgressView()
+                if items.isEmpty && (isLoading || isSearchingForLanguage) {
+                    ProgressView(language.map { "Finding \($0.name) titles…" } ?? "Loading…")
                         .frame(maxWidth: .infinity, minHeight: 240)
                 } else if items.isEmpty {
                     ContentUnavailableView(
@@ -125,6 +159,8 @@ struct VODLibraryView: View {
                 PortalProfileToolbarMenu(appState: appState)
             }
         }
+        .onChange(of: selectedLanguageCode) { openLanguageCategory() }
+        .onChange(of: kind) { openLanguageCategory() }
         .refreshable {
             if kind == .movies {
                 await appState.loadVodCatalog()
@@ -140,13 +176,7 @@ struct VODLibraryView: View {
                 ForEach(categories) { category in
                     let selected = category.id == selectedCategoryId
                     Button {
-                        Task {
-                            if kind == .movies {
-                                await appState.loadVodCatalog(categoryId: category.id)
-                            } else {
-                                await appState.loadSeriesCatalog(categoryId: category.id)
-                            }
-                        }
+                        Task { await pick(category) }
                     } label: {
                         Text(Self.chipTitle(category.title))
                             .stbxFont(.subheadline, weight: selected ? .semibold : .regular)
