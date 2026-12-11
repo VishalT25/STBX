@@ -1,13 +1,13 @@
 # App Store listing (draft)
 
-## Name (19/30)
-STBX: Portal Player
+## Name (27/30)
+Stalker Portal Player: STBX
 
-## Subtitle (28/30)
-A player for your own portal
+## Subtitle (29/30)
+Live TV guide, movies, series
 
-## Keywords (96/100)
-iptv,stalker,ministra,stb,mag,live tv,epg,tv guide,chromecast,airplay,trakt,subtitles,hevc,dolby
+## Keywords (92/100)
+iptv,ministra,stb,emulator,mag,epg,cast,chromecast,airplay,trakt,subtitles,dolby,hevc,remote
 
 ## Promotional text (138/170)
 Bring your own portal. Live TV with a timeline guide, movies and series, Chromecast, AirPlay, Trakt and Dolby audio, in a fast native app.
