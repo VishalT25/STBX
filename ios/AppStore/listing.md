@@ -52,3 +52,20 @@ Primary: Entertainment. Secondary: Photo & Video.
 
 ## Age rating
 Answer "Unrestricted Web Access" = No; content depends on the user's provider, so check the questionnaire carefully, and expect 17+ to be safest.
+
+## Screenshots (screenshots/)
+Rendered with app-preview-craft (theme `pulse`) from demo-mode captures. iPhone 6.9" (1320x2868, 5 slides) and iPad 13" (2064x2752, 4 slides). Upload in this order:
+1. Your guide, at a glance (timeline guide)
+2. Films, beautifully browsed (posters, languages)
+3. Make it yours (accent, background, typeface)
+4. Pick up where you left (Saved; iPhone only)
+5. Live TV, done right (Home)
+
+Demo posters are Blender Foundation artwork, CC BY 3.0 (credited in Settings > About). Screenshots show only demo content.
+Not yet captured: the player with controls (needs a tap in the simulator). Consider adding as slide 2 or 3 if you can screenshot it on a device.
+
+## Before submitting
+- Read Apple Ads popularity for: stalker portal, ministra, stb emulator; adjust keywords.md.
+- Privacy "nutrition label": data collected = none by the developer; Trakt and OpenSubtitles are optional user-initiated.
+- Age rating: see above; expect 17+ safest.
+- Support URL and Privacy URL: the stbx.vercel.app pages (merge website PR #1 first).

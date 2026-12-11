@@ -94,7 +94,7 @@ struct SettingsView: View {
                 } header: {
                     Text("About").stbxFont(.footnote)
                 } footer: {
-                    Text("STBX is a player. It doesn't include channels or subscriptions; those come from your provider.").stbxFont(.footnote)
+                    Text("STBX is a player. It doesn't include channels or subscriptions; those come from your provider. Demo films: © Blender Foundation, CC BY 3.0.").stbxFont(.footnote)
                 }
             }
             .formStyle(.grouped)

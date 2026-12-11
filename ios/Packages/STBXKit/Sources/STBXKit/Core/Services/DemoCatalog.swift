@@ -69,7 +69,24 @@ enum DemoCatalog {
         StalkerGenre(id: "vod-animation", title: "Animation", alias: "animation")
     ]
 
-    static let movies: [StalkerChannel] = [
+    private static let commons = "https://upload.wikimedia.org/wikipedia/commons/thumb/"
+
+    /// Posters for the demo films: Blender Foundation artwork, CC BY 3.0 (credited in Settings).
+    private static func withPosters(_ items: [StalkerChannel]) -> [StalkerChannel] {
+        items.map { item in
+            var item = item
+            if item.name.hasPrefix("Tears of Steel") || item.isSeries {
+                item.logo = commons + "7/70/Tos-poster.png/500px-Tos-poster.png"
+            } else if item.name.hasPrefix("Sintel") {
+                item.logo = commons + "8/8f/Sintel_poster.jpg/500px-Sintel_poster.jpg"
+            } else if item.name.hasPrefix("Big Buck Bunny") {
+                item.logo = commons + "c/c5/Big_buck_bunny_poster_big.jpg/500px-Big_buck_bunny_poster_big.jpg"
+            }
+            return item
+        }
+    }
+
+    static let movies: [StalkerChannel] = withPosters([
         StalkerChannel(
             id: "demo-vod-1",
             name: "Tears of Steel [ENG] 4K",
@@ -114,14 +131,14 @@ enum DemoCatalog {
             ratingImdb: "7.4",
             genresStr: "Animation, Comedy"
         )
-    ]
+    ])
 
     static let seriesCategories: [StalkerGenre] = [
         StalkerGenre(id: "all", title: "All Series", alias: "all"),
         StalkerGenre(id: "series-orig", title: "STBX Originals", alias: "originals")
     ]
 
-    static let series: [StalkerChannel] = [
+    static let series: [StalkerChannel] = withPosters([
         StalkerChannel(
             id: "demo-series-1",
             name: "Blender Open Anthology",
@@ -134,7 +151,7 @@ enum DemoCatalog {
             ratingImdb: "8.6",
             genresStr: "Sci-Fi, Documentary"
         )
-    ]
+    ])
 
     static func demoSeriesSeasons(for seriesId: String) -> [StalkerSeriesSeason] {
         [
