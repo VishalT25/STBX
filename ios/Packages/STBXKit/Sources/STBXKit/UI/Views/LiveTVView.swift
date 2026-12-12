@@ -209,7 +209,7 @@ struct LiveTVView: View {
     /// Past a handful of categories a row of chips stops being navigable, so the bar leads with a
     /// button that opens the whole list (searchable, recents on top).
     private var genreChipBar: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 2) {
             if appState.liveGenres.count > 5 {
                 Button { showCategories = true } label: {
                     Image(systemName: "square.grid.2x2")
@@ -241,10 +241,23 @@ struct LiveTVView: View {
                             .id(genre.id)
                         }
                     }
-                    .padding(.horizontal, appState.liveGenres.count > 5 ? 0 : 16)
-                    .padding(.trailing, appState.liveGenres.count > 5 ? 16 : 0)
+                    // Clear of the faded edges at rest.
+                    .padding(.leading, appState.liveGenres.count > 5 ? Self.chipFade : 16)
+                    .padding(.trailing, 16)
                     .padding(.vertical, 8)
                 }
+                // Chips dissolve at the edges instead of being sliced off beside the button.
+                .mask {
+                    HStack(spacing: 0) {
+                        LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
+                            .frame(width: Self.chipFade)
+                        Rectangle()
+                        LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                            .frame(width: Self.chipFade)
+                    }
+                }
+                // Otherwise the navigation bar takes this sideways scroll for the page's own.
+                .modifier(NoScrollEdgeEffect())
                 // Picking from the list can land far down the bar; bring the chip into view.
                 .onChange(of: appState.selectedGenreId) { _, id in
                     withAnimation(.smooth) { proxy.scrollTo(id, anchor: .center) }
@@ -253,6 +266,8 @@ struct LiveTVView: View {
             }
         }
     }
+
+    private static let chipFade: CGFloat = 18
 
     private var currentGenreTitle: String {
         appState.liveGenres.first { $0.id == appState.selectedGenreId }?.title ?? "All Channels"
@@ -336,6 +351,16 @@ struct EPGGuideView: View {
                     Button("Done") { dismiss() }
                 }
             }
+        }
+    }
+}
+
+private struct NoScrollEdgeEffect: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content.scrollEdgeEffectHidden(true, for: .all)
+        } else {
+            content
         }
     }
 }

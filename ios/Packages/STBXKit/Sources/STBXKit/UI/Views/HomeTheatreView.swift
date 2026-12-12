@@ -29,6 +29,10 @@ struct HomeTheatreView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
+                if appState.isDemoActive {
+                    demoCard
+                }
+
                 if let hero = heroChannel {
                     heroBillboard(channel: hero)
                 }
@@ -68,6 +72,44 @@ struct HomeTheatreView: View {
         .refreshable {
             await appState.loadAllCatalogs()
         }
+    }
+
+    /// The demo has to say it is one, and where the viewer's own details go.
+    private var demoCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("You're in the demo")
+                    .stbxFont(.headline)
+                Text("These are sample channels. Set up your portal to watch your own.")
+                    .stbxFont(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            HStack(spacing: 10) {
+                Button {
+                    appState.showOnboarding = true
+                } label: {
+                    Text("Set Up Portal")
+                        .stbxFont(.subheadline, weight: .semibold)
+                        .padding(.horizontal, 6)
+                }
+                .stbxGlassButton(prominent: true)
+
+                Button {
+                    Task { await appState.exitDemo() }
+                } label: {
+                    Text("Exit Demo")
+                        .stbxFont(.subheadline, weight: .semibold)
+                        .padding(.horizontal, 6)
+                }
+                .stbxGlassButton(prominent: false)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
     }
 
     @ViewBuilder

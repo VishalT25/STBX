@@ -330,6 +330,11 @@ struct PortalProfileToolbarMenu: View {
                 }
             }
             Divider()
+            if appState.isDemoActive {
+                Button("Exit Demo", systemImage: "rectangle.portrait.and.arrow.right") {
+                    Task { await appState.exitDemo() }
+                }
+            }
             Button("Add Portal", systemImage: "plus") {
                 appState.showOnboarding = true
             }

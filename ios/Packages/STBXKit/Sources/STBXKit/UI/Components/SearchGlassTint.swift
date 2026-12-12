@@ -8,7 +8,12 @@ import UIKit
 @available(iOS 26.0, *)
 struct SearchGlassTint: UIViewRepresentable {
     let color: UIColor
-    let trigger: STBXTab
+    let trigger: Trigger
+
+    struct Trigger: Equatable {
+        let tab: STBXTab
+        let settingsShown: Bool
+    }
 
     private static let tag = 0x57B_5EA
 
@@ -24,10 +29,10 @@ struct SearchGlassTint: UIViewRepresentable {
         // it restyles its buttons after a change and may not exist yet on first launch.
         if let window = uiView.window { _ = Self.apply(color, in: window, inButton: false) }
         Task { @MainActor [weak uiView] in
-            var settled = 0
-            for _ in 0..<20 where settled < 4 {
+            // The whole two seconds: a rebuilt bar can restyle well after it first appears.
+            for _ in 0..<20 {
                 try? await Task.sleep(for: .milliseconds(100))
-                if let window = uiView?.window, Self.apply(color, in: window, inButton: false) { settled += 1 }
+                if let window = uiView?.window { _ = Self.apply(color, in: window, inButton: false) }
             }
         }
     }

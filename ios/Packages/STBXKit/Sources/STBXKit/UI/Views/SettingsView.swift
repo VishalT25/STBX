@@ -59,6 +59,8 @@ struct SettingsView: View {
                             Text(tone.label).tag(tone)
                         }
                     }
+                    .tint(appState.themeStore.accentColor)
+                    .id(appState.themeStore.accentHex)
 
                     TypefaceRow(selection: $appState.themeStore.fontPairing)
                 }
@@ -69,6 +71,8 @@ struct SettingsView: View {
                         Text("Balanced").tag(BufferMode.balanced)
                         Text("Smooth").tag(BufferMode.deepBuffer)
                     }
+                    .tint(appState.themeStore.accentColor)
+                    .id(appState.themeStore.accentHex)
                     Picker("Hide Controls", selection: $appState.themeStore.controlsTimeoutSeconds) {
                         Text("After 2 Seconds").tag(2.0)
                         Text("After 3.5 Seconds").tag(3.5)
@@ -76,6 +80,8 @@ struct SettingsView: View {
                         Text("After 10 Seconds").tag(10.0)
                         Text("Never").tag(60.0)
                     }
+                    .tint(appState.themeStore.accentColor)
+                    .id(appState.themeStore.accentHex)
                     Toggle("Reconnect Expired Sessions", isOn: $appState.themeStore.autoRefreshExpiredSession)
                 } header: {
                     Text("Playback").stbxFont(.footnote)
@@ -217,10 +223,13 @@ private struct TypefaceRow: View {
                                 .frame(height: 40)
                             Text(pairing.label)
                                 .font(STBXTypography.font(.caption, weight: .medium, pairing: pairing))
-                                .lineLimit(1)
+                                // Long names ("San Francisco") wrap; every tile keeps two lines.
+                                .lineLimit(2, reservesSpace: true)
+                                .multilineTextAlignment(.center)
                                 .minimumScaleFactor(0.8)
+                                .padding(.horizontal, 8)
                         }
-                        .foregroundStyle(selected ? Theme.accent : .primary)
+                        .foregroundStyle(selected ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
                         .background(
@@ -229,7 +238,7 @@ private struct TypefaceRow: View {
                         )
                         .overlay {
                             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .strokeBorder(Theme.accent, lineWidth: selected ? 1.5 : 0)
+                                .strokeBorder(.tint, lineWidth: selected ? 1.5 : 0)
                         }
                         .contentShape(Rectangle())
                     }

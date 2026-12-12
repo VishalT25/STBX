@@ -263,7 +263,21 @@ final class STBXAppState {
         themeStore.hasOnboarded = true
         reloadSavedCollections()
         await StalkerClient.shared.clearCache()
+        forgetCatalog()
         await loadAllCatalogs()
+    }
+
+    /// Another portal has its own categories and titles. They're only fetched when empty, so
+    /// the last portal's have to go first.
+    private func forgetCatalog() {
+        liveGenres = []
+        vodCategories = []
+        seriesCategories = []
+        liveChannels = []
+        vodItems = []
+        seriesItems = []
+        nextVodPage = nil
+        nextSeriesPage = nil
     }
 
     func switchProfile(_ profile: PortalProfile) async {
@@ -273,7 +287,22 @@ final class STBXAppState {
         activeProfile = profile
         reloadSavedCollections()
         await StalkerClient.shared.clearCache()
+        forgetCatalog()
         await loadAllCatalogs()
+    }
+
+    /// Out of the demo: back to the viewer's own portal if they have one, otherwise to the
+    /// welcome screen, where setup starts.
+    func exitDemo() async {
+        playback.stopAndClear()
+        showSettings = false
+        selectedTab = .home
+        if let own = profiles.first(where: { !$0.isDemo }) {
+            await switchProfile(own)
+        } else {
+            themeStore.hasOnboarded = false
+            showOnboarding = true
+        }
     }
 
     func deleteProfile(_ profile: PortalProfile) async {

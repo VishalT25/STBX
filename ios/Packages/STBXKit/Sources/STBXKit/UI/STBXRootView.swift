@@ -38,7 +38,6 @@ struct STBXRootView: View {
             .sheet(isPresented: addPortalBinding) {
                 OnboardingFlowView(appState: appState, isFirstRun: false)
             }
-            .tint(appState.themeStore.accentColor)
             .preferredColorScheme(appState.themeStore.canvasTone.preferredColorScheme)
             .environment(\.stbxFontPairing, pairing)
             .environment(\.font, STBXTypography.font(.body, pairing: pairing, dynamicTypeSize: dynamicTypeSize))
@@ -62,6 +61,8 @@ struct STBXRootView: View {
             } message: {
                 Text(appState.statusBannerError ?? "")
             }
+            // Outside the sheets and covers above, so they take the theme colour too.
+            .tint(appState.themeStore.accentColor)
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { appState.playback.cast.reconnectIfNeeded() }
             }
@@ -163,8 +164,8 @@ struct STBXRootView: View {
         .tabViewStyle(.sidebarAdaptable)
         .background {
             if #available(iOS 26.0, *), UIDevice.current.userInterfaceIdiom == .phone {
-                // Re-applied when the theme or tab changes.
-                SearchGlassTint(color: UIColor(appState.themeStore.accentColor.mix(with: .white, by: 0.2)), trigger: appState.selectedTab)
+                // Re-applied when the theme or tab changes, and when Settings closes.
+                SearchGlassTint(color: UIColor(appState.themeStore.accentColor.mix(with: .white, by: 0.2)), trigger: .init(tab: appState.selectedTab, settingsShown: appState.showSettings))
             }
         }
         .stbxTabBarMinimizeOnScroll()

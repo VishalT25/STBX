@@ -21,7 +21,11 @@ struct SavedCollectionsView: View {
                             Button {
                                 Task { await appState.resume(prog) }
                             } label: {
-                                Label("Resume", systemImage: "play.fill")
+                                // Not a Label: in a list its icon takes the tint and vanishes into the button.
+                                HStack(spacing: 6) {
+                                    Image(systemName: "play.fill")
+                                    Text("Resume")
+                                }
                                     .stbxFont(.subheadline, weight: .semibold)
                                     .padding(.horizontal, 6)
                             }

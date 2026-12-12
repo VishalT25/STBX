@@ -103,6 +103,16 @@ struct CinemaPlayerView: View {
                 controlsOverlay
                     .transition(.opacity)
             }
+
+            // A card over the picture rather than a sheet: it fits either orientation and the
+            // stream stays in view while you read it.
+            if showStats {
+                StatsCard(telemetry: playback.telemetry) { showStats = false }
+                    .padding(.horizontal, 20)
+                    .padding(.top, 72)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .transition(.opacity)
+            }
         }
         .preferredColorScheme(.dark)
         .statusBarHidden(!showControls)
@@ -121,20 +131,6 @@ struct CinemaPlayerView: View {
         }
         .onChange(of: showStats, initial: true) { _, visible in
             playback.isTelemetryVisible = visible
-        }
-        .sheet(isPresented: Binding(
-            get: { showStats && sizeClass == .compact },
-            set: { showStats = $0 }
-        )) {
-            StatsPopoverView(telemetry: playback.telemetry)
-                .presentationDetents([.medium])
-        }
-        .popover(isPresented: Binding(
-            get: { showStats && sizeClass == .regular },
-            set: { showStats = $0 }
-        )) {
-            StatsPopoverView(telemetry: playback.telemetry)
-                .frame(width: 340, height: 360)
         }
     }
 
@@ -564,36 +560,53 @@ struct SubtitleCustomizerSheet: View {
     }
 }
 
-struct StatsPopoverView: View {
+struct StatsCard: View {
     let telemetry: PlayerTelemetry
-    @Environment(\.dismiss) private var dismiss
+    let onClose: () -> Void
 
     var body: some View {
-        NavigationStack {
-            List {
-                Section(styled: "Stream Telemetry") {
-                    LabeledContent("Engine", value: telemetry.engineLabel)
-                    LabeledContent("Resolution", value: telemetry.resolutionLabel)
-                    LabeledContent("Bitrate", value: String(format: "%.2f Mbps", telemetry.bitrateMbps))
-                        .fontDesign(.monospaced)
-                    LabeledContent("Buffer", value: String(format: "%.1fs", telemetry.bufferDurationSec))
-                        .fontDesign(.monospaced)
-                    LabeledContent("Dropped Frames", value: "\(telemetry.droppedFrames)")
-                        .fontDesign(.monospaced)
-                    if telemetry.liveLagSec > 0 {
-                        LabeledContent("Live Edge Drift", value: String(format: "-%.1fs", telemetry.liveLagSec))
-                            .fontDesign(.monospaced)
-                    }
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("Stream Stats")
+                    .stbxFont(.subheadline, weight: .semibold)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                Button(action: onClose) {
+                    Image(systemName: "xmark")
+                        .font(.footnote.weight(.bold))
+                        .frame(width: 44, height: 32)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Close stream stats")
             }
-            .navigationTitle("Stream Stats")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") { dismiss() }
-                }
+            row("Engine", telemetry.engineLabel)
+            row("Resolution", telemetry.resolutionLabel)
+            // Many live streams don't declare a bitrate.
+            row("Bitrate", telemetry.bitrateMbps > 0 ? String(format: "%.2f Mbps", telemetry.bitrateMbps) : "—")
+            row("Buffer", String(format: "%.1f s", telemetry.bufferDurationSec))
+            row("Dropped frames", "\(max(0, telemetry.droppedFrames))")
+            if telemetry.liveLagSec > 0 {
+                row("Behind live", String(format: "%.1f s", telemetry.liveLagSec))
             }
         }
+        .foregroundStyle(.white)
+        .padding(.leading, 14)
+        .padding(.trailing, 14)
+        .padding(.top, 6)
+        .padding(.bottom, 12)
+        .frame(width: 230)
+        .background(.black.opacity(0.72), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private func row(_ title: String, _ value: String) -> some View {
+        HStack {
+            Text(title).foregroundStyle(.white.opacity(0.65))
+            Spacer()
+            Text(value).monospacedDigit()
+        }
+        .stbxFont(.caption)
+        .accessibilityElement(children: .combine)
     }
 }
 
