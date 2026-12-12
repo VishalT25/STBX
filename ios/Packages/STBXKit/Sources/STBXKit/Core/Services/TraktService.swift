@@ -95,7 +95,9 @@ actor TraktService {
     private var refreshing: Task<Tokens, Error>?
 
     /// False in builds made without a Trakt client id, which then show nothing about Trakt.
-    static var isConfigured: Bool { !bundled("TraktClientID").isEmpty }
+    static var isConfigured: Bool { isReleased && !bundled("TraktClientID").isEmpty }
+    /// Held back from 1.0 until sign-in and sync work; set to true to bring it back.
+    private static let isReleased = false
 
     var isSignedIn: Bool { tokens != nil }
 

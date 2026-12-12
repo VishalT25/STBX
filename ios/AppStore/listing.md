@@ -7,10 +7,10 @@ Stalker Portal Player: STBX
 Live TV guide, movies, series
 
 ## Keywords (92/100)
-iptv,ministra,stb,emulator,mag,epg,cast,chromecast,airplay,trakt,subtitles,dolby,hevc,remote
+iptv,ministra,stb,emulator,mag,epg,cast,chromecast,airplay,subtitles,dolby,hevc,remote
 
 ## Promotional text (138/170)
-Bring your own portal. Live TV with a timeline guide, movies and series, Chromecast, AirPlay, Trakt and Dolby audio, in a fast native app.
+Bring your own portal. Live TV with a timeline guide, movies and series, Chromecast, AirPlay and Dolby audio, in a fast native app.
 
 ## Description (1443/4000)
 STBX is a fast, native player for your own Stalker/Ministra portal. It includes no channels, movies or subscriptions: you sign in with the address and MAC details your provider gave you, and STBX plays what they offer.
@@ -31,7 +31,6 @@ BUILT FOR THE BIG SCREEN AND THE SMALL ONE
 • Online subtitles from OpenSubtitles, in the language you choose
 
 KEEP TRACK
-• Sign in with Trakt to sync what you've watched and your watchlist (optional)
 • Continue Watching and Recently Watched, which you can clear any time
 
 LIGHT AND PRIVATE
@@ -43,9 +42,9 @@ STBX is a media player only. You are responsible for using it with content you h
 
 ## Review notes
 STBX is a player for the user's own Stalker/Ministra portal. It ships with no content.
-To review without a portal: on first launch tap "Explore the Demo" (or Settings > Add Portal > Demo). The demo plays sample streams built into the app, so every feature (live guide, movies, series, player, Chromecast picker) can be exercised.
+To review without a portal: on first launch tap "Explore the Demo". "Exit Demo" (on Home, or in the portal menu at the top right) returns to setup. The demo plays sample streams built into the app, so every feature (live guide, movies, series, player, Chromecast picker) can be exercised.
 The app allows arbitrary HTTP loads (NSAllowsArbitraryLoads) because portals and their streams are commonly served over plain HTTP at user-supplied addresses; the user types the address themselves.
-Local network access is requested only to find Chromecast devices. Trakt and OpenSubtitles are optional and signed in by the user.
+Local network access is requested only to find Chromecast devices. OpenSubtitles is optional.
 
 ## Category
 Primary: Entertainment. Secondary: Photo & Video.
@@ -79,6 +78,6 @@ Weak spot: the Films slide has an empty lower half because the demo catalog has 
 
 ## Before submitting
 - Read Apple Ads popularity for: stalker portal, ministra, stb emulator; adjust keywords.md.
-- Privacy "nutrition label": data collected = none by the developer; Trakt and OpenSubtitles are optional user-initiated.
+- Privacy "nutrition label": data collected = none by the developer; OpenSubtitles is optional and user-initiated.
 - Age rating: see above; expect 17+ safest.
 - Support URL and Privacy URL: the stbx.vercel.app pages (merge website PR #1 first).
