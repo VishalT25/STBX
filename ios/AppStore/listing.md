@@ -91,3 +91,4 @@ Weak spot: the Films slide has an empty lower half because the demo catalog has 
 - Saved: name, subtitle, categories, privacy policy URL, copyright, promotional text, description and keywords (no Trakt), review notes (version page and TestFlight), review contact, sign-in not required, build 15 attached.
 - Still open: App Privacy answers (publish), content rights, price, availability, then Add for Review and submit. Release is set to automatic after approval.
 - Price free; 174 countries (not China mainland); App Privacy published as Data Not Collected; disclaimer added to description and review notes. Buy Me a Coffee stays on the website only (guideline 3.1.1). Open: content rights answer, submit.
+- Tips: consumables com.stbx.app.tip.{small,medium,large} at US$1.99/4.99/9.99 created with screenshot (iap/). Build 16 attached. Terms page live at /terms.html. The tips must be added to the version 1.0 review submission. Open: content rights answer, submit.
