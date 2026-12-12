@@ -54,16 +54,20 @@ Primary: Entertainment. Secondary: Photo & Video.
 Answer "Unrestricted Web Access" = No; content depends on the user's provider, so check the questionnaire carefully, and expect 17+ to be safest.
 
 ## Screenshots (screenshots/)
-Rendered with app-preview-craft (theme `pulse`) from demo-mode captures. iPhone 6.9" (1320x2868, 6 slides) and iPad 13" (2064x2752, 4 slides). Upload in this order:
+Rendered with app-preview-craft (theme `pulse`, device `iphone-17-pro`) from demo-mode simulator captures kept in `screenshots/raw/`. iPhone 6.9" (1320x2868, 6 slides) and iPad 13" (2064x2752, 4 slides). Upload in this order:
 1. Your guide, at a glance (timeline guide)
-2. Films, beautifully browsed (posters, languages)
+2. Browse films in style (posters, languages)
 3. Watch it on any screen (player: AirPlay, Picture in Picture, Guide, Jump to Live; iPhone only)
 4. Make it yours (accent, background, typeface)
-5. Pick up where you left (Saved; iPhone only)
+5. Resume in one tap (Saved: Continue Watching, bookmarks; iPhone only)
 6. Live TV, done right (Home)
 
 Demo posters are Blender Foundation artwork, CC BY 3.0 (credited in Settings > About). Screenshots show only demo content.
-Slide 3 (player) was captured in the simulator from the demo's first channel (raw capture in screenshots/raw/) and rendered with `scene.env=0 device.glare=0 screen.cleanStatusBar=false`: the theme's default reflections wash out a black player screen. Its frame is the Big Buck Bunny title card; a real device capture of a richer frame would be stronger.
+
+Re-render recipe (from raw/): `cli.mjs app-store raw/{guide,films,player,settings,saved,home}-iphone-6.9.png --theme pulse --device iphone-17-pro --size iphone-6.9 --set screen.cleanStatusBar=false --set device.glare=0 --set scene.env=0 --set scene.key.intensity=0.5` plus the six titles/subtitles above.
+Why those settings: the theme's default reflections wash a dark UI with a white haze at the top of the phone (`scene.env=0` fixes it). The 17 Pro Max model is 440pt wide but the renderer sizes its black island for 402pt, which leaves a pill-in-pill; the 17 Pro model matches the island size and has the same screen proportions.
+Raw captures come from a temporary launch hook (tab, settings sheet, seeded bookmarks and progress), not kept in the app; Live TV uses the Guide layout (`stbx_live_layout=guide`).
+Weak spot: the Films slide has an empty lower half because the demo catalog has only three films.
 
 ## Before submitting
 - Read Apple Ads popularity for: stalker portal, ministra, stb emulator; adjust keywords.md.
