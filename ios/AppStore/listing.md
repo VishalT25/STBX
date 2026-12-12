@@ -81,3 +81,7 @@ Weak spot: the Films slide has an empty lower half because the demo catalog has 
 - Privacy "nutrition label": data collected = none by the developer; OpenSubtitles is optional and user-initiated.
 - Age rating: see above; expect 17+ safest.
 - Support URL and Privacy URL: the stbx.vercel.app pages (merge website PR #1 first).
+
+## App Store Connect state (2026-12-12, supersedes "Not done" above)
+- Saved: name, subtitle, categories, privacy policy URL, copyright, promotional text, description and keywords (no Trakt), review notes (version page and TestFlight), review contact, sign-in not required, build 15 attached.
+- Still open: App Privacy answers (publish), content rights, price, availability, then Add for Review and submit. Release is set to automatic after approval.
