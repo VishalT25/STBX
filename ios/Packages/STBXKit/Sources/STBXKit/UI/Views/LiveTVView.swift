@@ -28,6 +28,8 @@ struct LiveTVView: View {
     @State private var showEPG: Bool = false
     @State private var epgChannel: StalkerChannel?
     @State private var epgPrograms: [StalkerEPGProgram]?
+    @State private var showCategories = false
+    @AppStorage("stbx_live_recent_genres") private var recentGenresRaw = ""
 
     init(appState: STBXAppState, initialGenreId: String? = nil) {
         self.appState = appState
@@ -84,6 +86,16 @@ struct LiveTVView: View {
 
                 PortalProfileToolbarMenu(appState: appState)
             }
+        }
+        .sheet(isPresented: $showCategories) {
+            CategoryPickerSheet(
+                genres: appState.liveGenres,
+                selectedId: appState.selectedGenreId,
+                recentIds: recentGenreIds
+            ) { genre in
+                select(genre)
+            }
+            .presentationDetents([.medium, .large])
         }
         .sheet(isPresented: Binding(
             get: { showEPG && sizeClass == .compact },
@@ -194,25 +206,69 @@ struct LiveTVView: View {
         .listStyle(.plain)
     }
 
+    /// Past a handful of categories a row of chips stops being navigable, so the bar leads with a
+    /// button that opens the whole list (searchable, recents on top).
     private var genreChipBar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(appState.liveGenres) { genre in
-                    let selected = appState.selectedGenreId == genre.id
-                    Button {
-                        Task { await appState.loadLiveCatalog(genreId: genre.id) }
-                    } label: {
-                        Text(genre.title)
-                            .stbxFont(.subheadline, weight: selected ? .semibold : .regular)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 7)
-                    }
-                    .stbxGlassButton(prominent: selected)
+        HStack(spacing: 8) {
+            if appState.liveGenres.count > 5 {
+                Button { showCategories = true } label: {
+                    Image(systemName: "square.grid.2x2")
+                        .font(.system(size: 15, weight: .semibold))
+                        .frame(width: 22, height: 22)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 7)
                 }
+                .stbxGlassButton()
+                .accessibilityLabel("All categories")
+                .accessibilityValue(currentGenreTitle)
+                .accessibilityHint("Opens a searchable list of every category")
+                .padding(.leading, 16)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(appState.liveGenres) { genre in
+                            let selected = appState.selectedGenreId == genre.id
+                            Button {
+                                select(genre)
+                            } label: {
+                                Text(genre.title)
+                                    .stbxFont(.subheadline, weight: selected ? .semibold : .regular)
+                                    .padding(.horizontal, 14)
+                                    .padding(.vertical, 7)
+                            }
+                            .stbxGlassButton(prominent: selected)
+                            .id(genre.id)
+                        }
+                    }
+                    .padding(.horizontal, appState.liveGenres.count > 5 ? 0 : 16)
+                    .padding(.trailing, appState.liveGenres.count > 5 ? 16 : 0)
+                    .padding(.vertical, 8)
+                }
+                // Picking from the list can land far down the bar; bring the chip into view.
+                .onChange(of: appState.selectedGenreId) { _, id in
+                    withAnimation(.smooth) { proxy.scrollTo(id, anchor: .center) }
+                }
+                .onAppear { proxy.scrollTo(appState.selectedGenreId, anchor: .center) }
+            }
         }
+    }
+
+    private var currentGenreTitle: String {
+        appState.liveGenres.first { $0.id == appState.selectedGenreId }?.title ?? "All Channels"
+    }
+
+    private var recentGenreIds: [String] {
+        recentGenresRaw.split(separator: ",").map(String.init)
+    }
+
+    private func select(_ genre: StalkerGenre) {
+        if genre.id != "all" {
+            var recents = recentGenreIds.filter { $0 != genre.id }
+            recents.insert(genre.id, at: 0)
+            recentGenresRaw = recents.prefix(4).joined(separator: ",")
+        }
+        Task { await appState.loadLiveCatalog(genreId: genre.id) }
     }
 
     private func openEPG(for channel: StalkerChannel) {
@@ -281,5 +337,66 @@ struct EPGGuideView: View {
                 }
             }
         }
+    }
+}
+
+/// Every category in one searchable list, with the ones used lately on top.
+private struct CategoryPickerSheet: View {
+    let genres: [StalkerGenre]
+    let selectedId: String
+    let recentIds: [String]
+    let onSelect: (StalkerGenre) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+
+    private var matches: [StalkerGenre] {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty else { return genres }
+        return genres.filter { $0.title.localizedCaseInsensitiveContains(q) }
+    }
+
+    private var recents: [StalkerGenre] {
+        guard query.isEmpty else { return [] }
+        return recentIds.compactMap { id in genres.first { $0.id == id } }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if !recents.isEmpty {
+                    Section("Recent") { ForEach(recents) { row($0) } }
+                }
+                Section(query.isEmpty ? "All Categories" : "Results") {
+                    ForEach(matches) { row($0) }
+                }
+                if matches.isEmpty {
+                    ContentUnavailableView.search(text: query)
+                }
+            }
+            .navigationTitle("Categories")
+            .navigationBarTitleDisplayMode(.inline)
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search categories")
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+        }
+    }
+
+    private func row(_ genre: StalkerGenre) -> some View {
+        Button {
+            onSelect(genre)
+            dismiss()
+        } label: {
+            HStack {
+                Text(genre.title).foregroundStyle(.primary)
+                Spacer()
+                if genre.id == selectedId {
+                    Image(systemName: "checkmark").foregroundStyle(Theme.accent)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(genre.id == selectedId ? .isSelected : [])
     }
 }
