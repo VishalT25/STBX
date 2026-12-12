@@ -54,7 +54,7 @@ Primary: Entertainment. Secondary: Photo & Video.
 Answer "Unrestricted Web Access" = No; content depends on the user's provider, so check the questionnaire carefully, and expect 17+ to be safest.
 
 ## Screenshots (screenshots/)
-Rendered with app-preview-craft (theme `pulse`, device `iphone-17-pro`) from demo-mode simulator captures kept in `screenshots/raw/`. iPhone 6.9" (1320x2868, 6 slides) and iPad 13" (2064x2752, 4 slides). Upload in this order:
+Rendered with app-preview-craft (theme `pulse`, device `iphone-17-pro`) from demo-mode simulator captures kept in `screenshots/raw/`. iPhone 6.9" (1320x2868, 6 slides; also rendered at 6.3" 1206x2622 in `iphone-6.3/`) and iPad 13" (2064x2752, 4 slides). Upload in this order:
 1. Your guide, at a glance (timeline guide)
 2. Browse films in style (posters, languages)
 3. Watch it on any screen (player: AirPlay, Picture in Picture, Guide, Jump to Live; iPhone only)
@@ -68,6 +68,12 @@ Re-render recipe (from raw/): `cli.mjs app-store raw/{guide,films,player,setting
 Why those settings: the theme's default reflections wash a dark UI with a white haze at the top of the phone (`scene.env=0` fixes it). The 17 Pro Max model is 440pt wide but the renderer sizes its black island for 402pt, which leaves a pill-in-pill; the 17 Pro model matches the island size and has the same screen proportions.
 Raw captures come from a temporary launch hook (tab, settings sheet, seeded bookmarks and progress), not kept in the app; Live TV uses the Guide layout (`stbx_live_layout=guide`).
 Weak spot: the Films slide has an empty lower half because the demo catalog has only three films.
+
+## App Store Connect state (2026-12-11)
+- Age rating saved: questionnaire answered truthfully (calculates to 4+), then "Override to Higher Age Rating" = 18+ (Apple's scale is 4+/9+/13+/16+/18+; there is no 17+). Shows 18+ in 173 regions, global 17+ for OS earlier than 26.
+- Version 1.0 draft (English (Canada)): promotional text, description, keywords, support URL saved. Marketing URL and copyright left blank.
+- Screenshots uploaded: iPhone slot ("iPhone with Dynamic Island, medium display") only accepts 1179x2556 or 1206x2622, so the 6.3" set (`iphone-6.3/`) is what was uploaded; Apple scales it to the other iPhone sizes. iPad 13" slot got `ipad-13/` (4 slides).
+- Not done: app name/subtitle (App Information), App Privacy answers, build selection, review contact info and notes, pricing, submit. The Dec 7 TestFlight beta submission of build 1 shows Rejected (no reason text visible in the thread).
 
 ## Before submitting
 - Read Apple Ads popularity for: stalker portal, ministra, stb emulator; adjust keywords.md.
