@@ -75,7 +75,7 @@ Weak spot: the Films slide has an empty lower half because the demo catalog has 
 - Screenshots uploaded: iPhone slot ("iPhone with Dynamic Island, medium display") only accepts 1179x2556 or 1206x2622, so the 6.3" set (`iphone-6.3/`) is what was uploaded; Apple scales it to the other iPhone sizes. iPad 13" slot got `ipad-13/` (4 slides).
 - Not done: app name/subtitle (App Information), App Privacy answers, build selection, review contact info and notes, pricing, submit.
 - Dec 7 beta review of build 1: rejected under 2.1(a), Information Needed. Apple could not access the app and asks for a demo account or a full demo mode (a video is not enough). Fix: put the "Review notes" above into the review notes (TestFlight > Test Information and the 1.0 version page), sign-in not required, then submit a newer build and reply in the thread.
-- Builds on App Store Connect (2026-12-12): 1 to 10. Build 11 is not uploaded.
+- Builds on App Store Connect (2026-12-12): 1 to 10; build 11 uploaded at 14:52 EST (includes the category picker and the not-yet-committed onboarding redesign).
 
 ## Before submitting
 - Read Apple Ads popularity for: stalker portal, ministra, stb emulator; adjust keywords.md.
