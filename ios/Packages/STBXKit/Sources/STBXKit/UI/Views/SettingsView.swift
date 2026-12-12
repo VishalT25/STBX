@@ -89,6 +89,8 @@ struct SettingsView: View {
                     Text(bufferFootnote).stbxFont(.footnote)
                 }
 
+                TipJarSection()
+
                 Section {
                     LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
                     if let privacy = URL(string: "https://stbx.vercel.app/privacy.html") {
@@ -100,7 +102,7 @@ struct SettingsView: View {
                 } header: {
                     Text("About").stbxFont(.footnote)
                 } footer: {
-                    Text("STBX is a player. It doesn't include channels or subscriptions; those come from your provider. Demo films: © Blender Foundation, CC BY 3.0.").stbxFont(.footnote)
+                    Text("STBX is a media player only. It doesn't provide, host or sell any channels, films, series or subscriptions. What you watch comes from your provider, and you're responsible for having the right to access it. The developer isn't affiliated with any provider and accepts no liability for their content, to the extent the law allows. Demo films: © Blender Foundation, CC BY 3.0.").stbxFont(.footnote)
                 }
             }
             .formStyle(.grouped)

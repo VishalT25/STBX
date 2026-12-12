@@ -1,3 +1,4 @@
+import StoreKit
 import SwiftData
 import SwiftUI
 
@@ -65,6 +66,12 @@ struct STBXRootView: View {
             .tint(appState.themeStore.accentColor)
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { appState.playback.cast.reconnectIfNeeded() }
+            }
+            // Finishes tips approved later (Ask to Buy, an interrupted purchase).
+            .task {
+                for await update in Transaction.updates {
+                    if case .verified(let transaction) = update { await transaction.finish() }
+                }
             }
             .task {
                 await appState.bootstrapIfNeeded(context: modelContext)

@@ -38,7 +38,12 @@ LIGHT AND PRIVATE
 • Your portal details stay on your device, in the Keychain
 • No account, no ads, no tracking. Not sure yet? Try the built-in demo, which plays sample streams.
 
-STBX is a media player only. You are responsible for using it with content you have the right to watch.
+IMPORTANT: STBX IS ONLY A MEDIA PLAYER
+STBX does not provide, sell, host, stream, index or recommend any channels, films, series, subscriptions or portals. Apart from the built-in demo, everything you watch is served by the provider whose details you enter. STBX is not affiliated with any provider, does not control or endorse what they offer, and cannot verify that they have the rights to it.
+
+You are solely responsible for making sure you have the legal right to access and watch that content, and for following your provider's terms and the laws where you live. Send copyright and content complaints to the provider supplying the content. To the extent permitted by law, the developer of STBX accepts no liability for provider content or for how the app is used.
+
+The built-in demo plays publicly available test streams and openly licensed Blender Foundation films.
 
 ## Review notes
 STBX is a player for the user's own Stalker/Ministra portal. It ships with no content.
@@ -85,3 +90,4 @@ Weak spot: the Films slide has an empty lower half because the demo catalog has 
 ## App Store Connect state (2026-12-12, supersedes "Not done" above)
 - Saved: name, subtitle, categories, privacy policy URL, copyright, promotional text, description and keywords (no Trakt), review notes (version page and TestFlight), review contact, sign-in not required, build 15 attached.
 - Still open: App Privacy answers (publish), content rights, price, availability, then Add for Review and submit. Release is set to automatic after approval.
+- Price free; 174 countries (not China mainland); App Privacy published as Data Not Collected; disclaimer added to description and review notes. Buy Me a Coffee stays on the website only (guideline 3.1.1). Open: content rights answer, submit.

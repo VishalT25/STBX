@@ -170,7 +170,7 @@ struct OnboardingFlowView: View {
                         .stbxGlassButton()
                     }
 
-                    Text("STBX is a player. It doesn't include channels or a subscription.")
+                    Text("STBX is only a player and provides no content. You're responsible for having the right to watch what your provider serves.")
                         .stbxFont(.footnote)
                         .foregroundStyle(.white.opacity(0.7))
                         .frame(maxWidth: .infinity)
