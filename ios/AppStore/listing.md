@@ -73,7 +73,9 @@ Weak spot: the Films slide has an empty lower half because the demo catalog has 
 - Age rating saved: questionnaire answered truthfully (calculates to 4+), then "Override to Higher Age Rating" = 18+ (Apple's scale is 4+/9+/13+/16+/18+; there is no 17+). Shows 18+ in 173 regions, global 17+ for OS earlier than 26.
 - Version 1.0 draft (English (Canada)): promotional text, description, keywords, support URL saved. Marketing URL and copyright left blank.
 - Screenshots uploaded: iPhone slot ("iPhone with Dynamic Island, medium display") only accepts 1179x2556 or 1206x2622, so the 6.3" set (`iphone-6.3/`) is what was uploaded; Apple scales it to the other iPhone sizes. iPad 13" slot got `ipad-13/` (4 slides).
-- Not done: app name/subtitle (App Information), App Privacy answers, build selection, review contact info and notes, pricing, submit. The Dec 7 TestFlight beta submission of build 1 shows Rejected (no reason text visible in the thread).
+- Not done: app name/subtitle (App Information), App Privacy answers, build selection, review contact info and notes, pricing, submit.
+- Dec 7 beta review of build 1: rejected under 2.1(a), Information Needed. Apple could not access the app and asks for a demo account or a full demo mode (a video is not enough). Fix: put the "Review notes" above into the review notes (TestFlight > Test Information and the 1.0 version page), sign-in not required, then submit a newer build and reply in the thread.
+- Builds on App Store Connect (2026-12-12): 1 to 10. Build 11 is not uploaded.
 
 ## Before submitting
 - Read Apple Ads popularity for: stalker portal, ministra, stb emulator; adjust keywords.md.
