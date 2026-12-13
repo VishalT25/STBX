@@ -21,8 +21,8 @@ export const GUIDES: GuideDoc[] = [
     title: 'Stalker & Ministra Portal Player for iPhone and iPad',
     shortTitle: 'iPhone & iPad',
     description:
-      'STBX for iOS and iPadOS plays your own Stalker or Ministra portal with a TV guide, Chromecast, AirPlay and Picture in Picture. Coming soon to the App Store.',
-    updatedAt: '2026-12-12',
+      'STBX for iOS and iPadOS plays your own Stalker or Ministra portal with a TV guide, Chromecast, AirPlay and Picture in Picture. Free on the App Store.',
+    updatedAt: '2026-12-13',
     readTime: '2 min read',
     relatedSlugs: [
       'how-to-setup-stalker-ministra-portal',
@@ -33,7 +33,7 @@ export const GUIDES: GuideDoc[] = [
       {
         heading: 'A Native iOS Portal Player',
         paragraphs: [
-          'STBX for iPhone and iPad is written in SwiftUI for iOS 18 and later. It has a timeline TV guide, movies and series, search, bookmarks, resume, online subtitles, Chromecast, AirPlay and Picture in Picture. It is coming soon to the App Store.',
+          'STBX for iPhone and iPad is written in SwiftUI for iOS 18 and later. It has a timeline TV guide, movies and series, search, bookmarks, resume, online subtitles, Chromecast, AirPlay and Picture in Picture. It is free on the App Store.',
         ],
       },
       {

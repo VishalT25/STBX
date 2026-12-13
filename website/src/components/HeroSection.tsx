@@ -70,7 +70,9 @@ export function HeroSection() {
           </p>
 
           <p className="mt-4 text-sm font-medium text-[#fb7185]">
-            <a href="#ios">iPhone and iPad: coming soon to the App Store</a>
+            <a href={SITE.appStoreUrl} target="_blank" rel="noopener noreferrer">
+              iPhone and iPad: now on the App Store
+            </a>
           </p>
 
           {/* Equal Platform Download Row */}
