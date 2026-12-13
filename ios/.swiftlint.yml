@@ -1,0 +1,33 @@
+# Rules aimed at the habits of generated code: crashes waiting to happen, stringly types,
+# dead weight and needless branching. Run `swiftlint --strict` from this folder.
+included: [STBX, Packages/STBXKit/Sources, Packages/STBXKit/Tests]
+
+opt_in_rules:
+  - contains_over_filter_count
+  - contains_over_first_not_nil
+  - discouraged_optional_boolean
+  - empty_count
+  - empty_string
+  - first_where
+  - force_unwrapping
+  - implicit_return
+  - last_where
+  - modifier_order
+  - redundant_nil_coalescing
+  - redundant_type_annotation
+  - toggle_bool
+  - unneeded_parentheses_in_closure_argument
+  - yoda_condition
+
+disabled_rules:
+  - nesting
+  - trailing_comma
+
+line_length: { warning: 140, ignores_comments: true, ignores_urls: true }
+function_body_length: { warning: 60 }
+type_body_length: { warning: 400 }
+file_length: { warning: 650 }
+cyclomatic_complexity: { warning: 12, ignores_case_statements: true }
+identifier_name: { min_length: 1, excluded: [], allowed_symbols: ["_"] }
+type_name: { min_length: 2 }
+large_tuple: { warning: 3 }

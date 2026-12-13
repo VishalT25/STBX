@@ -76,7 +76,8 @@ STBX is an Apple-native Home Theatre and Stalker IPTV application modeled direct
 
 ## Typography
 
-- **System Standard**: Apple San Francisco (`-apple-system`, `SF Pro Display`, `SF Pro Text`). Zero external font network requests; instantaneous zero-latency rendering.
+- **Pairings**: Bricolage Grotesque + Hanken Grotesk (default), Geist + Geist Mono, Inter, or San Francisco. Fonts are bundled; no network requests.
+- **iOS engine**: semantic roles (`.stbxFont(.title)`), resolved through CoreText with variable `wght`/`opsz` axes and scaled by `UIFontMetrics`, so every role follows Dynamic Type. Headings use the pairing's display face; body, labels and controls its text face. Navigation titles follow the pairing.
 - **Monospace Discipline**: Monospace (`SF Mono`, `Menlo`) is restricted strictly to technical hardware data (Infomir MAC addresses, IP addresses, latency readouts in `ms`). All UI copy, button labels, channel names, and descriptions use SF Pro.
 - **Proportions**: Large titles use tight tracking (`-0.025em`) with balanced weights; labels use natural sentence casing without shouting uppercase kickers.
 
@@ -106,7 +107,7 @@ STBX is an Apple-native Home Theatre and Stalker IPTV application modeled direct
 
 ## Components
 
-- **Apple Setup Assistant**: AirDrop-style hardware identity beacon with concentric pulsating radar rings, 1-tap copy action, and live diagnostic handshake ping.
+- **Portal Setup (iOS)**: Full-screen, one question per screen (Welcome → Address → Device → Connect) over the muted demo feed. The device step centres on a glass **device label plate**: model, MAC (mono), and a Code 128 barcode generated from the real MAC, with Copy / Send / New. The connect step reports real handshake data (categories, plan, expiry, response time); failures show what was sent and how to fix it. No progress dots, no pulsing rings.
 - **Floating AVPlayer HUD**: Translucent floating control capsule with central play disc, scrub timeline, volume slider, and aspect ratio switcher.
 - **Segmented Control**: macOS-style pill switcher with smooth background sliding highlights.
 
