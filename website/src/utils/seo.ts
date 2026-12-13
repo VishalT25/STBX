@@ -75,7 +75,7 @@ export function getHomeJsonLd(): Record<string, unknown>[] {
       '@context': 'https://schema.org',
       '@type': 'SoftwareApplication',
       name: SITE.name,
-      operatingSystem: 'macOS, Windows, Linux',
+      operatingSystem: 'iOS, iPadOS, macOS, Windows, Linux',
       applicationCategory: 'MultimediaApplication',
       softwareVersion: SITE.version,
       url: BASE_URL,

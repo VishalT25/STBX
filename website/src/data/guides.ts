@@ -17,6 +17,40 @@ export interface GuideDoc {
 
 export const GUIDES: GuideDoc[] = [
   {
+    slug: 'stalker-portal-player-iphone-ipad',
+    title: 'Stalker & Ministra Portal Player for iPhone and iPad',
+    shortTitle: 'iPhone & iPad',
+    description:
+      'STBX for iOS and iPadOS plays your own Stalker or Ministra portal with a TV guide, Chromecast, AirPlay and Picture in Picture. Coming soon to the App Store.',
+    updatedAt: '2026-12-12',
+    readTime: '2 min read',
+    relatedSlugs: [
+      'how-to-setup-stalker-ministra-portal',
+      'airplay-iptv-to-apple-tv',
+      'fix-stalker-portal-403-handshake-error',
+    ],
+    sections: [
+      {
+        heading: 'A Native iOS Portal Player',
+        paragraphs: [
+          'STBX for iPhone and iPad is written in SwiftUI for iOS 18 and later. It has a timeline TV guide, movies and series, search, bookmarks, resume, online subtitles, Chromecast, AirPlay and Picture in Picture. It is coming soon to the App Store.',
+        ],
+      },
+      {
+        heading: 'Setting Up Your Portal',
+        paragraphs: [
+          'Enter the portal address your provider gave you, then the MAC address registered with them, and test the connection. You can also try the built-in demo, which plays sample streams, without any provider.',
+        ],
+      },
+      {
+        heading: 'What STBX Does Not Include',
+        paragraphs: [
+          'STBX is only a media player. It does not provide, host or sell any channels, films, series or subscriptions, and you are responsible for having the right to watch what your provider serves.',
+        ],
+      },
+    ],
+  },
+  {
     slug: 'stalker-portal-player-macos',
     title: 'Free Stalker & Ministra IPTV Player for macOS',
     shortTitle: 'Stalker Player for macOS',
