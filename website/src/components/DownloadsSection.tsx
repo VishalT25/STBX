@@ -17,7 +17,7 @@ export function DownloadsSection() {
               Download STBX
             </h2>
             <p className="mt-3 text-base leading-relaxed text-[#86868b]">
-              Free to download on macOS, Windows, and Linux. No ads, no paywalls, no accounts.
+              Free on macOS, Windows, and Linux, with iPhone and iPad on the way. No ads, no accounts.
             </p>
           </div>
           <a
@@ -32,7 +32,23 @@ export function DownloadsSection() {
           </a>
         </div>
 
-        <div className="mt-12 grid grid-cols-1 gap-5 lg:grid-cols-3">
+        <div id="ios" className="mt-12 rounded-2xl border border-[#e11d48]/30 bg-[#18171b] p-6">
+          <h3 className="font-display text-lg font-semibold text-[#f5f5f7]">
+            iPhone &amp; iPad <span className="ml-2 text-xs font-medium text-[#fb7185]">Coming soon to the App Store</span>
+          </h3>
+          <p className="mt-2 max-w-3xl text-sm leading-relaxed text-[#86868b]">
+            A native app for iOS and iPadOS 18 or later: timeline TV guide, movies and series, Chromecast,
+            AirPlay, Picture in Picture and a built-in demo. STBX is only a player and includes no channels
+            or subscriptions.
+          </p>
+          <p className="mt-3 flex flex-wrap gap-4 text-xs">
+            <a className="underline underline-offset-4" href="/support.html">Support</a>
+            <a className="underline underline-offset-4" href="/privacy.html">Privacy</a>
+            <a className="underline underline-offset-4" href="/terms.html">Terms</a>
+          </p>
+        </div>
+
+        <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-3">
           {PLATFORM_DOWNLOADS.map((platform) => (
             <div
               key={platform.id}

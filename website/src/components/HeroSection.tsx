@@ -17,15 +17,15 @@ import { PLATFORM_DOWNLOADS, SITE } from '../config/site';
 type PreviewTab = 'live' | 'movies';
 
 const LIVE_CHANNELS = [
-  { num: '014', name: 'Sportsnet 4K', category: 'Sports', res: '2160p' },
-  { num: '028', name: 'TSN 1', category: 'Sports', res: '1080p60' },
-  { num: '102', name: 'CP24 News', category: 'News', res: '1080p' },
+  { num: '014', name: 'Arena Sports', category: 'Sports', res: '2160p' },
+  { num: '028', name: 'Matchday 1', category: 'Sports', res: '1080p60' },
+  { num: '102', name: 'City News', category: 'News', res: '1080p' },
 ];
 
 const VOD_TITLES = [
-  { num: '4K', name: 'Dune: Part Two', category: 'Sci-Fi · 2024', res: 'HDR' },
-  { num: '4K', name: 'Oppenheimer', category: 'Drama · 2023', res: '2160p' },
-  { num: 'HD', name: 'Drive to Survive', category: 'Series · S06', res: '1080p' },
+  { num: '4K', name: 'Big Buck Bunny', category: 'Animation · 2008', res: 'HDR' },
+  { num: '4K', name: 'Tears of Steel', category: 'Sci-Fi · 2012', res: '2160p' },
+  { num: 'HD', name: 'Sintel', category: 'Fantasy · 2010', res: '1080p' },
 ];
 
 export function HeroSection() {
@@ -66,7 +66,11 @@ export function HeroSection() {
           </h1>
 
           <p className="mx-auto mt-5 max-w-xl text-base leading-relaxed text-[#86868b] sm:text-lg">
-            A free, native Stalker and Ministra media player for macOS, Windows, and Linux.
+            A free, native Stalker and Ministra media player for iPhone, iPad, macOS, Windows, and Linux.
+          </p>
+
+          <p className="mt-4 text-sm font-medium text-[#fb7185]">
+            <a href="#ios">iPhone and iPad: coming soon to the App Store</a>
           </p>
 
           {/* Equal Platform Download Row */}
