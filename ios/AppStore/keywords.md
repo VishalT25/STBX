@@ -14,3 +14,6 @@ Popularity dots (Apple Ads) not yet read: needs the account holder.
 
 Lane: Stalker/Ministra portal player. Name leads with the phrase, brand after.
 Baseline fields at first submission: see listing.md. Change one field per release and note it here.
+
+## Change before first submission (2026-12-12)
+Name is now "STBX - IPTV Portal Player" (owner's choice); "stalker" moved to keywords, so the Stalker lane ranks on the keyword field rather than the name. Dropped "mag" and left out "infomir": both are another company's marks (guideline 2.3.7). Dropped "remote" and words already in the name or subtitle.
