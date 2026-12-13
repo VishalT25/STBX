@@ -15,11 +15,11 @@ It's only a player: it comes with no channels or subscriptions, you bring your o
 optional tip. I'm the developer and I'd like to hear what breaks with your provider (please don't post portal
 addresses or MAC addresses).
 
-[App Store link]
+https://apps.apple.com/app/stbx-iptv-portal-player/id6844223466
 
 ## X / short post
 STBX is out: a native iPhone and iPad player for your own Stalker/Ministra portal. Timeline guide, Chromecast,
-AirPlay, no ads, no tracking. Bring your own provider. [link]
+AirPlay, no ads, no tracking. Bring your own provider. https://apps.apple.com/app/stbx-iptv-portal-player/id6844223466
 
 ## Short video (15 to 20 s, demo mode only)
 1. Open the guide and scroll. 2. Tap a channel. 3. Rotate to landscape. 4. Open search. End card: "Bring your own portal."

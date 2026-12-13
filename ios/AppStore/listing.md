@@ -93,3 +93,5 @@ Weak spot: the Films slide has an empty lower half because the demo catalog has 
 - Price free; 174 countries (not China mainland); App Privacy published as Data Not Collected; disclaimer added to description and review notes. Buy Me a Coffee stays on the website only (guideline 3.1.1). Open: content rights answer, submit.
 - Tips: consumables com.stbx.app.tip.{small,medium,large} at US$1.99/4.99/9.99 created with screenshot (iap/). Build 16 attached. Terms page live at /terms.html. The tips must be added to the version 1.0 review submission. Open: content rights answer, submit.
 - 2026-12-12 night: build 18 attached; draft submission holds version 1.0 + 3 tips, NOT submitted (content rights answer to confirm). Website live with iPhone/iPad "coming soon" (PR #3); add the App Store link after approval.
+- 2026-12-13: version 1.0 approved and live (https://apps.apple.com/app/stbx-iptv-portal-player/id6844223466), free, rated 17+.
+- 2026-12-13: tip purchase tested on the store build and works.
