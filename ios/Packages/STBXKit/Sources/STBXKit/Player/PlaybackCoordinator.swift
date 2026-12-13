@@ -48,6 +48,9 @@ final class PlaybackCoordinator: NSObject {
     /// The portal's own address for what's playing, which a TV can fetch for itself.
     @ObservationIgnored private var sourceURL: URL?
     private(set) var pipController: AVPictureInPictureController?
+    private var pipDelegate: PiPDelegate?
+    /// Why Picture in Picture didn't start, for the player to show.
+    var pipProblem: String?
 
     private var currentMacAddress: String = DemoCatalog.defaultDemoMac
     private var timeObserverToken: Any?
@@ -378,15 +381,34 @@ final class PlaybackCoordinator: NSObject {
         if pipController?.playerLayer === layer { return }
         let controller = AVPictureInPictureController(playerLayer: layer)
         controller?.canStartPictureInPictureAutomaticallyFromInline = true
+        let delegate = PiPDelegate { [weak self] reason in self?.pipProblem = reason }
+        controller?.delegate = delegate
+        pipDelegate = delegate
         self.pipController = controller
     }
 
     func togglePiP() {
-        guard let pipController else { return }
+        guard let pipController else {
+            pipProblem = "This device doesn't offer Picture in Picture here."
+            return
+        }
         if pipController.isPictureInPictureActive {
             pipController.stopPictureInPicture()
-        } else {
-            pipController.startPictureInPicture()
+            return
+        }
+        // iOS only allows it for an active playback session, and takes a moment to agree.
+        configureAudioSession()
+        Task {
+            for _ in 0..<20 where !pipController.isPictureInPicturePossible {
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            if pipController.isPictureInPicturePossible {
+                pipController.startPictureInPicture()
+            } else {
+                let size = player?.currentItem?.presentationSize ?? .zero
+                let ready = player?.currentItem?.status == .readyToPlay
+                pipProblem = "iOS won't allow it for this stream yet. (ready: \(ready ? "yes" : "no"), video: \(Int(size.width))×\(Int(size.height)), audio: \(AVAudioSession.sharedInstance().category.rawValue.replacingOccurrences(of: "AVAudioSessionCategory", with: "")))"
+            }
         }
     }
 
@@ -681,5 +703,21 @@ final class PlaybackCoordinator: NSObject {
                 useOnlineSubtitles(language: language)
             }
         }
+    }
+}
+
+private final class PiPDelegate: NSObject, AVPictureInPictureControllerDelegate {
+    private let failed: @MainActor @Sendable (String) -> Void
+
+    init(failed: @escaping @MainActor @Sendable (String) -> Void) {
+        self.failed = failed
+    }
+
+    func pictureInPictureController(
+        _ controller: AVPictureInPictureController,
+        failedToStartPictureInPictureWithError error: any Error
+    ) {
+        let reason = error.localizedDescription
+        Task { @MainActor [failed] in failed(reason) }
     }
 }

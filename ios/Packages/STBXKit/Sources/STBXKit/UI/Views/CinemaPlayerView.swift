@@ -114,6 +114,14 @@ struct CinemaPlayerView: View {
                     .transition(.opacity)
             }
         }
+        .alert("Picture in Picture", isPresented: Binding(
+            get: { playback.pipProblem != nil },
+            set: { if !$0 { playback.pipProblem = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(playback.pipProblem ?? "")
+        }
         .preferredColorScheme(.dark)
         .statusBarHidden(!showControls)
         .onAppear {
