@@ -17,7 +17,7 @@ export function DownloadsSection() {
               Download STBX
             </h2>
             <p className="mt-3 text-base leading-relaxed text-[#86868b]">
-              Free on macOS, Windows, and Linux, with iPhone and iPad on the way. No ads, no accounts.
+              Free on iPhone, iPad, macOS, Windows, and Linux. No ads, no accounts.
             </p>
           </div>
           <a
@@ -34,14 +34,23 @@ export function DownloadsSection() {
 
         <div id="ios" className="mt-12 rounded-2xl border border-[#e11d48]/30 bg-[#18171b] p-6">
           <h3 className="font-display text-lg font-semibold text-[#f5f5f7]">
-            iPhone &amp; iPad <span className="ml-2 text-xs font-medium text-[#fb7185]">Coming soon to the App Store</span>
+            iPhone &amp; iPad
           </h3>
           <p className="mt-2 max-w-3xl text-sm leading-relaxed text-[#86868b]">
             A native app for iOS and iPadOS 18 or later: timeline TV guide, movies and series, Chromecast,
             AirPlay, Picture in Picture and a built-in demo. STBX is only a player and includes no channels
             or subscriptions.
           </p>
-          <p className="mt-3 flex flex-wrap gap-4 text-xs">
+          <a
+            href={SITE.appStoreUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-5 inline-flex items-center gap-2 rounded-full bg-[#e11d48] px-5 py-2.5 text-sm font-medium text-[#f5f5f7] transition-all duration-200 hover:bg-[#be123c] active:scale-[0.98]"
+          >
+            <Download className="h-4 w-4" />
+            <span>Download on the App Store</span>
+          </a>
+          <p className="mt-4 flex flex-wrap gap-4 text-xs">
             <a className="underline underline-offset-4" href="/support.html">Support</a>
             <a className="underline underline-offset-4" href="/privacy.html">Privacy</a>
             <a className="underline underline-offset-4" href="/terms.html">Terms</a>

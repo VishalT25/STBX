@@ -3,6 +3,7 @@ export const SITE = {
   tagline: 'Native IPTV Media Player',
   version: '1.0.0',
   releaseLabel: '1.0.0',
+  appStoreUrl: 'https://apps.apple.com/app/stbx-iptv-portal-player/id6844223466',
   githubRepoUrl: 'https://github.com/VishalT25/STBX',
   githubReleasesUrl: 'https://github.com/VishalT25/STBX/releases/latest',
   supportUrl: 'https://buymeacoffee.com/vishalt25',

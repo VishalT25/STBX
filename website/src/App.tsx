@@ -58,7 +58,7 @@ export default function App() {
       : {
           title: 'STBX - Stalker & Ministra IPTV Player for iPhone, iPad, Mac, Windows & Linux',
           description:
-            'STBX is a free Stalker and Ministra IPTV portal player for iPhone and iPad (coming soon to the App Store), macOS, Windows and Linux, with a TV guide, subtitles and AirPlay. Bring your own provider.',
+            'STBX is a free Stalker and Ministra IPTV portal player for iPhone and iPad, macOS, Windows and Linux, with a TV guide, subtitles and AirPlay. Bring your own provider.',
           path: '/',
           jsonLd: getHomeJsonLd(),
           enabled: isHome,
